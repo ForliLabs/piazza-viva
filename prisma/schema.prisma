@@ -1,0 +1,113 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  name           String?
+  passwordHash   String?
+  bio            String?
+  interests      String?          // comma-separated category slugs
+  role           String           @default("user") // user | organizer | admin
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  sessions       Session[]
+  attendances    EventAttendance[]
+  tickets        Ticket[]
+  organizedEvents Event[]         @relation("OrganizerEvents")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id            String   @id @default(cuid())
+  title         String
+  description   String
+  startDate     DateTime
+  endDate       DateTime?
+  venue         String
+  address       String
+  city          String   @default("Forlì")
+  category      String
+  organizer     String
+  organizerInfo String
+  price         Float?
+  image         String
+  imageUrl      String?  // actual image URL (vs text description)
+  featured      Boolean  @default(false)
+  latitude      Float    @default(44.222)
+  longitude     Float    @default(12.041)
+  status        String   @default("published") // draft | published | cancelled
+  source        String   @default("manual") // manual | scraped | verified
+  capacity      Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  organizerId   String?
+  organizerUser User?    @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  attendances   EventAttendance[]
+  tickets       Ticket[]
+
+  @@index([startDate])
+  @@index([category])
+  @@index([city])
+  @@index([status])
+}
+
+model EventAttendance {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  type      String   // going | interested
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Ticket {
+  id         String   @id @default(cuid())
+  eventId    String
+  userId     String?
+  name       String
+  email      String
+  type       String   @default("general") // general | student | group
+  qrCode     String   @unique
+  status     String   @default("active") // active | used | cancelled | refunded
+  price      Float?
+  checkedIn  Boolean  @default(false)
+  checkedAt  DateTime?
+  createdAt  DateTime @default(now())
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([eventId])
+  @@index([qrCode])
+}
+
+model ScrapedSource {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   // rss | web | facebook
+  url         String
+  enabled     Boolean  @default(true)
+  lastScraped DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
