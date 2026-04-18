@@ -1,0 +1,184 @@
+export type EventCategory =
+  | "cultura"
+  | "musica"
+  | "cibo"
+  | "sport"
+  | "universita"
+  | "famiglia"
+  | "tradizione"
+  | "social";
+
+export type EventRecord = {
+  id: string;
+  title: string;
+  description: string;
+  startDate: string;
+  endDate?: string;
+  venue: string;
+  address: string;
+  city: string;
+  category: EventCategory;
+  organizer: string;
+  organizerInfo: string;
+  price: number | null;
+  image: string;
+  imageUrl?: string | null;
+  featured?: boolean;
+  latitude: number;
+  longitude: number;
+  status?: string;
+  source?: string;
+  capacity?: number | null;
+  organizerId?: string | null;
+};
+
+export type CreateEventInput = {
+  title: string;
+  description: string;
+  startDate: string;
+  venue: string;
+  address: string;
+  city?: string;
+  category: EventCategory;
+  organizer?: string;
+  organizerInfo?: string;
+  price?: number | null;
+  image?: string;
+  imageUrl?: string;
+  latitude?: number;
+  longitude?: number;
+  capacity?: number;
+  organizerId?: string;
+};
+
+export const categoryMeta: Record<
+  EventCategory,
+  { label: string; description: string; badge: string; gradient: string }
+> = {
+  cultura: {
+    label: "Cultura",
+    description: "Mostre, visite guidate e appuntamenti tra arte e patrimonio.",
+    badge: "border-amber-200 bg-amber-50 text-amber-900",
+    gradient: "from-amber-500 via-orange-400 to-rose-400",
+  },
+  musica: {
+    label: "Musica",
+    description: "Concerti, festival e serate da vivere in piazza.",
+    badge: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-900",
+    gradient: "from-fuchsia-500 via-violet-500 to-indigo-500",
+  },
+  cibo: {
+    label: "Cibo & Vino",
+    description: "Mercati, degustazioni e sapori autentici di Romagna.",
+    badge: "border-orange-200 bg-orange-50 text-orange-900",
+    gradient: "from-orange-500 via-amber-500 to-yellow-400",
+  },
+  sport: {
+    label: "Sport",
+    description: "Corse, tornei e attività all'aria aperta in città.",
+    badge: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    gradient: "from-emerald-500 via-lime-500 to-teal-400",
+  },
+  universita: {
+    label: "Università",
+    description: "Campus life, orientamento e incontri per studenti.",
+    badge: "border-sky-200 bg-sky-50 text-sky-900",
+    gradient: "from-sky-500 via-cyan-500 to-blue-500",
+  },
+  famiglia: {
+    label: "Famiglia",
+    description: "Laboratori, cinema e attività pensate per tutte le età.",
+    badge: "border-rose-200 bg-rose-50 text-rose-900",
+    gradient: "from-rose-500 via-pink-500 to-orange-400",
+  },
+  tradizione: {
+    label: "Tradizione",
+    description: "Feste popolari, rievocazioni e rituali del territorio.",
+    badge: "border-red-200 bg-red-50 text-red-900",
+    gradient: "from-red-500 via-orange-500 to-amber-500",
+  },
+  social: {
+    label: "Socialità",
+    description: "Incontri, aperitivi e momenti per conoscere la città.",
+    badge: "border-stone-200 bg-stone-50 text-stone-900",
+    gradient: "from-stone-700 via-stone-500 to-zinc-400",
+  },
+};
+
+// Pure formatting functions (safe for client components)
+
+const dateFormatter = new Intl.DateTimeFormat("it-IT", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const shortDateFormatter = new Intl.DateTimeFormat("it-IT", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const timeFormatter = new Intl.DateTimeFormat("it-IT", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function capitalize(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+export function getCategoryMeta(category: EventCategory) {
+  return categoryMeta[category];
+}
+
+export function formatEventDateTime(date: string) {
+  return capitalize(dateFormatter.format(new Date(date)));
+}
+
+export function formatEventCardDate(date: string) {
+  return capitalize(shortDateFormatter.format(new Date(date)).replace(".", ""));
+}
+
+export function formatEventTime(date: string) {
+  return timeFormatter.format(new Date(date));
+}
+
+export function formatEventSchedule(event: EventRecord) {
+  const start = new Date(event.startDate);
+
+  if (!event.endDate) {
+    return formatEventDateTime(event.startDate);
+  }
+
+  const end = new Date(event.endDate);
+  const sameDay =
+    start.getFullYear() === end.getFullYear() &&
+    start.getMonth() === end.getMonth() &&
+    start.getDate() === end.getDate();
+
+  if (sameDay) {
+    return `${capitalize(
+      new Intl.DateTimeFormat("it-IT", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      }).format(start),
+    )} · ${formatEventTime(event.startDate)}-${formatEventTime(event.endDate)}`;
+  }
+
+  return `${formatEventDateTime(event.startDate)} → ${formatEventDateTime(
+    event.endDate,
+  )}`;
+}
+
+export function formatPrice(price: number | null) {
+  if (price === null || price === 0) {
+    return "Gratis";
+  }
+
+  return `€ ${price.toFixed(Number.isInteger(price) ? 0 : 2)}`;
+}
