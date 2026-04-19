@@ -1,0 +1,182 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+
+import EventActions from "@/components/event-actions";
+import EventCard from "@/components/event-card";
+import TicketForm from "@/components/ticket-form";
+import {
+  formatEventSchedule,
+  formatPrice,
+  getCategoryMeta,
+  getEventById,
+  getRelatedEvents,
+} from "@/lib/data";
+
+type EventDetailPageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: EventDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const event = await getEventById(id);
+  if (!event) return { title: "Evento non trovato" };
+
+  const ogUrl = `/api/og?id=${event.id}`;
+  return {
+    title: `${event.title} — PiazzaViva`,
+    description: event.description.slice(0, 160),
+    openGraph: {
+      title: event.title,
+      description: event.description.slice(0, 160),
+      images: [{ url: ogUrl, width: 1200, height: 630 }],
+      type: "website",
+      locale: "it_IT",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: event.title,
+      description: event.description.slice(0, 160),
+      images: [ogUrl],
+    },
+  };
+}
+
+export default async function EventDetailPage({ params }: EventDetailPageProps) {
+  const { id } = await params;
+  const event = await getEventById(id);
+
+  if (!event) {
+    notFound();
+  }
+
+  const relatedEvents = await getRelatedEvents(event.id, event.category, 3);
+  const category = getCategoryMeta(event.category);
+
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
+      <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="rounded-[36px] bg-white p-8 shadow-sm ring-1 ring-zinc-200 lg:p-10">
+          <div className="flex flex-wrap gap-3">
+            <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${category.badge}`}>
+              {category.label}
+            </span>
+            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-sm font-semibold text-zinc-700">
+              {formatPrice(event.price)}
+            </span>
+          </div>
+
+          <div className="mt-6 space-y-5">
+            <h1 className="text-4xl font-semibold tracking-tight text-zinc-950 sm:text-5xl">
+              {event.title}
+            </h1>
+            <div className="grid gap-4 text-sm text-zinc-600 sm:grid-cols-2">
+              <div className="rounded-[24px] bg-zinc-50 p-4">
+                <p className="font-semibold text-zinc-950">Quando</p>
+                <p className="mt-2 leading-6">{formatEventSchedule(event)}</p>
+              </div>
+              <div className="rounded-[24px] bg-zinc-50 p-4">
+                <p className="font-semibold text-zinc-950">Dove</p>
+                <p className="mt-2 leading-6">
+                  {event.venue}
+                  <br />
+                  {event.address}, {event.city}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col gap-6">
+            <EventActions eventId={event.id} />
+            <div className="space-y-4">
+              <h2 className="text-2xl font-semibold text-zinc-950">Descrizione</h2>
+              <p className="text-base leading-8 text-zinc-600">{event.description}</p>
+            </div>
+            <div className="rounded-[28px] border border-zinc-200 bg-[#fff8ef] p-6">
+              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
+                Organizzazione
+              </p>
+              <h3 className="mt-3 text-xl font-semibold text-zinc-950">
+                {event.organizer}
+              </h3>
+              <p className="mt-3 text-sm leading-6 text-zinc-600">
+                {event.organizerInfo}
+              </p>
+            </div>
+            <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} />
+          </div>
+        </div>
+
+        <aside className="space-y-6">
+          <div
+            className={`rounded-[36px] bg-gradient-to-br p-8 text-white shadow-lg ${category.gradient}`}
+          >
+            <p className="text-sm uppercase tracking-[0.3em] text-white/70">Atmosfera</p>
+            <p className="mt-4 text-3xl font-semibold leading-tight">{event.image}</p>
+            <p className="mt-4 max-w-sm text-sm leading-6 text-white/80">
+              Un&apos;anteprima visiva per immaginare il momento prima ancora di arrivare sul posto.
+            </p>
+          </div>
+
+          <div className="rounded-[36px] border border-zinc-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
+                  Mappa
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold text-zinc-950">
+                  Dove si svolge
+                </h2>
+              </div>
+            </div>
+            <div className="mt-5 rounded-[28px] border border-dashed border-zinc-300 bg-zinc-50 p-6">
+              <div className="flex min-h-56 items-end rounded-[24px] bg-[radial-gradient(circle_at_top,_#fecdd3,_#f4f4f5_55%)] p-5">
+                <div className="rounded-[20px] bg-white/85 p-4 shadow-sm backdrop-blur">
+                  <p className="text-sm font-semibold text-zinc-950">{event.venue}</p>
+                  <p className="mt-2 text-sm leading-6 text-zinc-600">
+                    {event.address}, {event.city}
+                  </p>
+                  <p className="mt-2 text-xs uppercase tracking-[0.2em] text-zinc-500">
+                    Posizione indicativa {event.latitude.toFixed(3)}, {event.longitude.toFixed(3)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[36px] border border-zinc-200 bg-white p-6 shadow-sm">
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
+              Continua a esplorare
+            </p>
+            <div className="mt-4 flex flex-col gap-3 text-sm font-semibold text-zinc-800">
+              <Link href="/events" className="rounded-full border border-zinc-200 px-4 py-3 hover:bg-zinc-50">
+                Torna alla lista eventi
+              </Link>
+              <Link href="/calendar" className="rounded-full border border-zinc-200 px-4 py-3 hover:bg-zinc-50">
+                Apri il calendario del mese
+              </Link>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
+            Eventi correlati
+          </h2>
+          <Link href="/events" className="text-sm font-semibold text-rose-700">
+            Vedi tutto →
+          </Link>
+        </div>
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {relatedEvents.map((relatedEvent) => (
+            <EventCard key={relatedEvent.id} event={relatedEvent} />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
