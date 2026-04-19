@@ -1,0 +1,71 @@
+{
+  "common": {
+    "appName": "PiazzaViva",
+    "tagline": "Forlì events, in real time",
+    "footerDescription": "The digital hub to discover exhibitions, concerts, markets and moments to experience in Forlì.",
+    "footerCredit": "Made for those who want to truly feel part of the city.",
+    "login": "Sign in",
+    "register": "Sign up",
+    "logout": "Sign out",
+    "profile": "Profile",
+    "dashboard": "Dashboard",
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading...",
+    "error": "Error",
+    "free": "Free"
+  },
+  "nav": {
+    "events": "Events",
+    "calendar": "Calendar",
+    "map": "Map",
+    "publish": "Publish event"
+  },
+  "home": {
+    "badge": "Forlì, curated events every day",
+    "title": "Don't miss a thing in Forlì",
+    "subtitle": "Every event, festival and moment in your city, in one app.",
+    "ctaEvents": "Discover events",
+    "ctaCalendar": "Open the calendar",
+    "categoriesTitle": "The city changes rhythm every day",
+    "categoriesSubtitle": "PiazzaViva brings together the best of Forlì: iconic places, neighborhood events and new ways to connect.",
+    "upcomingTitle": "Featured events for the coming week",
+    "viewAll": "View all events →",
+    "ctaTitle": "Open the events map and choose how to spend your week."
+  },
+  "events": {
+    "pageTitle": "Events in Forlì to put on your agenda now",
+    "pageDescription": "Filter by category or time period and find what to do among squares, museums, campuses and landmarks.",
+    "categories": "Categories",
+    "when": "When",
+    "allDates": "All dates",
+    "today": "Today",
+    "thisWeek": "This week",
+    "thisMonth": "This month",
+    "all": "All",
+    "found": "events found",
+    "foundSingular": "event found",
+    "noResults": "No events matching these filters",
+    "noResultsHint": "Try changing the category or date range: Forlì always has something new to offer.",
+    "discover": "Discover event →",
+    "calendarView": "Calendar view",
+    "createEvent": "Create event",
+    "going": "Going",
+    "goingConfirmed": "✓ Going",
+    "interested": "Interested",
+    "interestedConfirmed": "♥ Interested"
+  },
+  "digest": {
+    "tonightTitle": "Tonight in Forlì",
+    "tonightEmpty": "No events scheduled for tonight.",
+    "weekendTitle": "This weekend",
+    "weekendEmpty": "No weekend events.",
+    "seeAll": "See all →"
+  },
+  "map": {
+    "title": "Discover what's happening near you",
+    "description": "Explore the interactive map to find events, festivals and moments to experience in Forlì and surroundings.",
+    "eventsOnMap": "events on the map",
+    "listView": "List view →"
+  }
+}

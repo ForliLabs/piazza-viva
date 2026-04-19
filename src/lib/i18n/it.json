@@ -1,0 +1,71 @@
+{
+  "common": {
+    "appName": "PiazzaViva",
+    "tagline": "Gli eventi di Forlì, in tempo reale",
+    "footerDescription": "La bacheca digitale per scoprire mostre, concerti, mercati e momenti da vivere a Forlì.",
+    "footerCredit": "Realizzato per chi vuole sentirsi davvero parte della città.",
+    "login": "Accedi",
+    "register": "Registrati",
+    "logout": "Esci",
+    "profile": "Profilo",
+    "dashboard": "Dashboard",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "loading": "Caricamento...",
+    "error": "Errore",
+    "free": "Gratis"
+  },
+  "nav": {
+    "events": "Eventi",
+    "calendar": "Calendario",
+    "map": "Mappa",
+    "publish": "Pubblica evento"
+  },
+  "home": {
+    "badge": "Forlì, eventi selezionati ogni giorno",
+    "title": "Non perderti nulla a Forlì",
+    "subtitle": "Ogni evento, festival e momento della tua città, in un'unica app.",
+    "ctaEvents": "Scopri gli eventi",
+    "ctaCalendar": "Apri il calendario",
+    "categoriesTitle": "La città cambia ritmo ogni giorno",
+    "categoriesSubtitle": "PiazzaViva mette insieme il meglio di Forlì: luoghi iconici, appuntamenti di quartiere e nuove occasioni per incontrarsi.",
+    "upcomingTitle": "Eventi selezionati per la prossima settimana",
+    "viewAll": "Vai a tutti gli eventi →",
+    "ctaTitle": "Apri la mappa degli eventi e scegli come vivere la tua settimana."
+  },
+  "events": {
+    "pageTitle": "Eventi a Forlì da segnare subito in agenda",
+    "pageDescription": "Filtra per categoria o periodo e trova in pochi secondi cosa fare tra piazze, musei, campus e luoghi simbolo della città.",
+    "categories": "Categorie",
+    "when": "Quando",
+    "allDates": "Tutte le date",
+    "today": "Oggi",
+    "thisWeek": "Questa settimana",
+    "thisMonth": "Questo mese",
+    "all": "Tutti",
+    "found": "eventi trovati",
+    "foundSingular": "evento trovato",
+    "noResults": "Nessun evento con questi filtri",
+    "noResultsHint": "Prova a cambiare categoria o intervallo di date: Forlì ha sempre qualcosa di nuovo da offrire.",
+    "discover": "Scopri l'evento →",
+    "calendarView": "Vista calendario",
+    "createEvent": "Crea un evento",
+    "going": "Partecipo",
+    "goingConfirmed": "✓ Ci sarò",
+    "interested": "Mi interessa",
+    "interestedConfirmed": "♥ Ti interessa"
+  },
+  "digest": {
+    "tonightTitle": "Stasera a Forlì",
+    "tonightEmpty": "Nessun evento in programma stasera.",
+    "weekendTitle": "Questo weekend",
+    "weekendEmpty": "Nessun evento nel weekend.",
+    "seeAll": "Vedi tutti →"
+  },
+  "map": {
+    "title": "Scopri cosa succede vicino a te",
+    "description": "Esplora la mappa interattiva per trovare eventi, festival e momenti da vivere a Forlì e dintorni.",
+    "eventsOnMap": "eventi sulla mappa",
+    "listView": "Vista lista →"
+  }
+}
