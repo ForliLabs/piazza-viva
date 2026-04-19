@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Geist, Geist_Mono } from "next/font/google";
+import { cookies } from "next/headers";
+import { getCurrentUser } from "@/lib/auth";
+import { getLocaleFromCookie } from "@/lib/i18n";
+import UserMenu from "@/components/user-menu";
+import LanguageSwitcher from "@/components/language-switcher";
+import ServiceWorkerRegistration from "@/components/sw-register";
+
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "PiazzaViva",
+  description:
+    "PiazzaViva raccoglie eventi, festival e appuntamenti da vivere a Forlì e dintorni.",
+};
+
+const navigation = [
+  { href: "/events", label: "Eventi" },
+  { href: "/calendar", label: "Calendario" },
+  { href: "/map", label: "Mappa" },
+  { href: "/events/create", label: "Pubblica evento" },
+];
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const user = await getCurrentUser();
+  const cookieStore = await cookies();
+  const locale = getLocaleFromCookie(cookieStore.get("pv_locale")?.value);
+
+  return (
+    <html
+      lang={locale}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#18181b" />
+      </head>
+      <body className="min-h-full bg-[#fffaf5] text-zinc-950">
+        <ServiceWorkerRegistration />
+        <div className="flex min-h-screen flex-col">
+          <header className="border-b border-zinc-200/80 bg-white/90 backdrop-blur">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
+              <Link href="/" className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 text-sm font-bold text-white">
+                  PV
+                </span>
+                <div>
+                  <p className="text-lg font-semibold">PiazzaViva</p>
+                  <p className="text-sm text-zinc-500">Gli eventi di Forlì, in tempo reale</p>
+                </div>
+              </Link>
+
+              <nav className="hidden items-center gap-2 md:flex">
+                {navigation.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                <UserMenu user={user ? { name: user.name, email: user.email, role: user.role } : null} />
+              </nav>
+            </div>
+          </header>
+
+          <main className="flex-1">{children}</main>
+
+          <footer className="border-t border-zinc-200 bg-white">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+              <div className="space-y-2">
+                <p className="text-lg font-semibold">PiazzaViva</p>
+                <p className="max-w-2xl text-sm leading-6 text-zinc-600">
+                  La bacheca digitale per scoprire mostre, concerti, mercati e momenti da vivere a Forlì.
+                </p>
+              </div>
+              <div className="flex items-center gap-4">
+                <LanguageSwitcher currentLocale={locale} />
+                <div className="text-sm text-zinc-500">
+                  Realizzato per chi vuole sentirsi davvero parte della città.
+                </div>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </body>
+    </html>
+  );
+}
