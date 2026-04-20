@@ -1,0 +1,48 @@
+{
+  "name": "PiazzaViva",
+  "short_name": "PiazzaViva",
+  "description": "Scopri eventi, festival e appuntamenti a Forlì e dintorni.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffaf5",
+  "theme_color": "#18181b",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "lang": "it",
+  "categories": ["events", "lifestyle", "social"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Eventi",
+      "short_name": "Eventi",
+      "url": "/events",
+      "description": "Esplora tutti gli eventi"
+    },
+    {
+      "name": "Calendario",
+      "short_name": "Calendario",
+      "url": "/calendar",
+      "description": "Apri il calendario mensile"
+    },
+    {
+      "name": "Mappa",
+      "short_name": "Mappa",
+      "url": "/map",
+      "description": "Scopri eventi sulla mappa"
+    }
+  ]
+}
