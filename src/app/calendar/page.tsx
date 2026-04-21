@@ -1,0 +1,176 @@
+import Link from "next/link";
+
+import { formatEventTime, getAllEvents } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+
+const weekdayLabels = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+
+function startOfWeek(date: Date) {
+  const normalized = new Date(date);
+  const day = normalized.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  normalized.setDate(normalized.getDate() + diff);
+  normalized.setHours(0, 0, 0, 0);
+  return normalized;
+}
+
+function monthLabel(date: Date) {
+  return new Intl.DateTimeFormat("it-IT", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+export default async function CalendarPage() {
+  const events = await getAllEvents();
+  const today = new Date();
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  const calendarStart = startOfWeek(monthStart);
+  const calendarEnd = startOfWeek(new Date(monthEnd.getFullYear(), monthEnd.getMonth(), monthEnd.getDate() + 6));
+
+  const calendarDays: Date[] = [];
+  const cursor = new Date(calendarStart);
+  while (cursor <= calendarEnd) {
+    calendarDays.push(new Date(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  const monthEvents = events.filter((event) => {
+    const eventDate = new Date(event.startDate);
+    return (
+      eventDate.getFullYear() === monthStart.getFullYear() &&
+      eventDate.getMonth() === monthStart.getMonth()
+    );
+  });
+
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
+      <section className="rounded-[36px] bg-white px-8 py-10 shadow-sm ring-1 ring-zinc-200 lg:px-12">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-4">
+            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
+              Calendario mensile
+            </p>
+            <div className="space-y-3">
+              <h1 className="text-4xl font-semibold tracking-tight text-zinc-950">
+                {monthLabel(monthStart)}
+              </h1>
+              <p className="max-w-3xl text-base leading-7 text-zinc-600">
+                Una vista unica per pianificare mostre, festival, mercati e serate da vivere a Forlì giorno per giorno.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/events"
+            className="rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
+          >
+            Vai agli eventi
+          </Link>
+        </div>
+      </section>
+
+      <section className="grid gap-8 xl:grid-cols-[1.3fr_0.7fr]">
+        <div className="overflow-hidden rounded-[32px] border border-zinc-200 bg-white shadow-sm">
+          <div className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50">
+            {weekdayLabels.map((label) => (
+              <div key={label} className="px-3 py-4 text-center text-sm font-semibold text-zinc-500">
+                {label}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7">
+            {calendarDays.map((day) => {
+              const dayEvents = monthEvents.filter((event) => {
+                const eventDate = new Date(event.startDate);
+                return (
+                  eventDate.getFullYear() === day.getFullYear() &&
+                  eventDate.getMonth() === day.getMonth() &&
+                  eventDate.getDate() === day.getDate()
+                );
+              });
+              const inCurrentMonth = day.getMonth() === monthStart.getMonth();
+              const isToday =
+                day.getDate() === today.getDate() &&
+                day.getMonth() === today.getMonth() &&
+                day.getFullYear() === today.getFullYear();
+
+              return (
+                <div
+                  key={day.toISOString()}
+                  className={`min-h-40 border-b border-r border-zinc-200 p-3 align-top ${
+                    inCurrentMonth ? "bg-white" : "bg-zinc-50/70 text-zinc-400"
+                  }`}
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
+                        isToday ? "bg-zinc-950 text-white" : "text-zinc-700"
+                      }`}
+                    >
+                      {day.getDate()}
+                    </span>
+                    {dayEvents.length > 0 ? (
+                      <span className="text-xs font-semibold text-rose-700">
+                        {dayEvents.length}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-2">
+                    {dayEvents.slice(0, 3).map((event) => (
+                      <Link
+                        key={event.id}
+                        href={`/events/${event.id}`}
+                        className="block rounded-2xl bg-[#fff5f5] px-3 py-2 text-xs leading-5 text-zinc-700 transition hover:bg-[#ffe8e8]"
+                      >
+                        <span className="font-semibold text-zinc-950">{formatEventTime(event.startDate)}</span>{" "}
+                        {event.title}
+                      </Link>
+                    ))}
+                    {dayEvents.length > 3 ? (
+                      <p className="text-xs font-semibold text-zinc-500">
+                        +{dayEvents.length - 3} altri eventi
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <aside className="space-y-6">
+          <div className="rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm">
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
+              Appuntamenti del mese
+            </p>
+            <h2 className="mt-3 text-2xl font-semibold text-zinc-950">
+              I giorni più pieni da vivere
+            </h2>
+            <div className="mt-5 space-y-4">
+              {monthEvents.slice(0, 6).map((event) => (
+                <Link
+                  key={event.id}
+                  href={`/events/${event.id}`}
+                  className="block rounded-[24px] border border-zinc-200 px-4 py-4 transition hover:border-zinc-300 hover:bg-zinc-50"
+                >
+                  <p className="text-sm font-semibold text-zinc-950">{event.title}</p>
+                  <p className="mt-1 text-sm text-zinc-600">{event.venue}</p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
+                    {new Date(event.startDate).toLocaleDateString("it-IT", {
+                      day: "2-digit",
+                      month: "long",
+                    })}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </section>
+    </div>
+  );
+}
