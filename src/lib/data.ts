@@ -47,6 +47,11 @@ function prismaEventToRecord(event: PrismaEvent): EventRecord {
     source: event.source,
     capacity: event.capacity,
     organizerId: event.organizerId,
+    seriesId: event.seriesId,
+    seriesName: event.seriesName,
+    recurrenceRule: event.recurrenceRule,
+    stripePaymentId: event.stripePaymentId,
+    stripeSessionId: event.stripeSessionId,
   };
 }
 
@@ -388,6 +393,29 @@ export async function getAllEvents(): Promise<EventRecord[]> {
   return events.map(prismaEventToRecord);
 }
 
+export async function searchEvents(query: string, limit = 20): Promise<EventRecord[]> {
+  await ensureSeeded();
+  if (!query || query.trim().length === 0) return [];
+
+  const q = query.trim().toLowerCase();
+  const events = await prisma.event.findMany({
+    where: {
+      status: "published",
+      OR: [
+        { title: { contains: q } },
+        { description: { contains: q } },
+        { venue: { contains: q } },
+        { organizer: { contains: q } },
+        { address: { contains: q } },
+        { city: { contains: q } },
+      ],
+    },
+    orderBy: { startDate: "asc" },
+    take: limit,
+  });
+  return events.map(prismaEventToRecord);
+}
+
 export async function getFeaturedEvents(limit = 6): Promise<EventRecord[]> {
   await ensureSeeded();
   const events = await prisma.event.findMany({
@@ -601,4 +629,64 @@ export async function getEventStats() {
     prisma.event.count({ where: { featured: true } }),
   ]);
   return { total, published, featured };
+}
+
+export async function getSeriesEvents(seriesId: string): Promise<EventRecord[]> {
+  const events = await prisma.event.findMany({
+    where: { seriesId, status: "published" },
+    orderBy: { startDate: "asc" },
+  });
+  return events.map(prismaEventToRecord);
+}
+
+export async function createEventSeries(
+  input: CreateEventInput & {
+    seriesName: string;
+    recurrenceRule: string;
+    endDate?: string;
+  },
+  instances: Array<{ startDate: Date; endDate: Date | null }>,
+) {
+  const seriesId = `series-${Date.now().toString(36)}`;
+
+  const events = await Promise.all(
+    instances.map(async (inst, i) => {
+      const baseId = input.title
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40);
+      const id = `${baseId}-${seriesId}-${i}`;
+
+      return prisma.event.create({
+        data: {
+          id,
+          title: input.title.trim(),
+          description: input.description.trim(),
+          startDate: inst.startDate,
+          endDate: inst.endDate,
+          venue: input.venue.trim(),
+          address: input.address.trim(),
+          city: (input.city || "Forlì").trim(),
+          category: input.category,
+          organizer: (input.organizer || "Comunità PiazzaViva").trim(),
+          organizerInfo: (input.organizerInfo || "Evento pubblicato tramite la community di PiazzaViva.").trim(),
+          price: input.price ?? null,
+          image: input.image?.trim() || `${input.title} a ${input.venue}`,
+          imageUrl: input.imageUrl?.trim() || null,
+          latitude: input.latitude ?? 44.222,
+          longitude: input.longitude ?? 12.041,
+          capacity: input.capacity ?? null,
+          organizerId: input.organizerId ?? null,
+          seriesId,
+          seriesName: input.seriesName,
+          recurrenceRule: input.recurrenceRule,
+        },
+      });
+    }),
+  );
+
+  return { seriesId, events: events.map(prismaEventToRecord) };
 }
