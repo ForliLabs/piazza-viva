@@ -30,6 +30,11 @@ export type EventRecord = {
   source?: string;
   capacity?: number | null;
   organizerId?: string | null;
+  seriesId?: string | null;
+  seriesName?: string | null;
+  recurrenceRule?: string | null;
+  stripePaymentId?: string | null;
+  stripeSessionId?: string | null;
 };
 
 export type CreateEventInput = {

@@ -24,6 +24,7 @@ model User {
   attendances    EventAttendance[]
   tickets        Ticket[]
   organizedEvents Event[]         @relation("OrganizerEvents")
+  recommendations Recommendation[]
 }
 
 model Session {
@@ -56,17 +57,24 @@ model Event {
   status        String   @default("published") // draft | published | cancelled
   source        String   @default("manual") // manual | scraped | verified
   capacity      Int?
+  seriesId      String?
+  seriesName    String?
+  recurrenceRule String? // iCal RRULE format (e.g. FREQ=WEEKLY;COUNT=12)
+  stripePaymentId String?
+  stripeSessionId String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   organizerId   String?
   organizerUser User?    @relation("OrganizerEvents", fields: [organizerId], references: [id])
   attendances   EventAttendance[]
   tickets       Ticket[]
+  eventViews    EventView[]
 
   @@index([startDate])
   @@index([category])
   @@index([city])
   @@index([status])
+  @@index([seriesId])
 }
 
 model EventAttendance {
@@ -110,4 +118,32 @@ model ScrapedSource {
   lastScraped DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model EventView {
+  id        String   @id @default(cuid())
+  eventId   String
+  source    String?  // whatsapp | telegram | instagram | direct | organic
+  utmSource String?
+  utmMedium String?
+  utmCampaign String?
+  referrer  String?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([createdAt])
+}
+
+model Recommendation {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  score     Float
+  reason    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([userId, score])
 }
