@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import EventCard from "@/components/event-card";
+import SearchBar from "@/components/search-bar";
 import {
   filterEvents,
   getAllEvents,
+  searchEvents,
   normalizeCategory,
   normalizeDateFilter,
   type EventCategory,
@@ -13,6 +15,7 @@ type EventsPageProps = {
   searchParams: Promise<{
     category?: string | string[];
     date?: string | string[];
+    q?: string | string[];
   }>;
 };
 
@@ -54,8 +57,15 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
   const query = await searchParams;
   const selectedCategory = normalizeCategory(readSingleParam(query.category));
   const selectedDate = normalizeDateFilter(readSingleParam(query.date));
-  const allEvents = await getAllEvents();
-  const filteredEvents = filterEvents(allEvents, selectedCategory, selectedDate);
+  const searchQuery = readSingleParam(query.q) || "";
+
+  let filteredEvents;
+  if (searchQuery.trim()) {
+    filteredEvents = await searchEvents(searchQuery);
+  } else {
+    const allEvents = await getAllEvents();
+    filteredEvents = filterEvents(allEvents, selectedCategory, selectedDate);
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
@@ -72,6 +82,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
               <p className="max-w-3xl text-base leading-7 text-zinc-600">
                 Filtra per categoria o periodo e trova in pochi secondi cosa fare tra piazze, musei, campus e luoghi simbolo della città.
               </p>
+              <SearchBar />
             </div>
           </div>
 
@@ -153,7 +164,9 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <p className="text-sm text-zinc-600">
-            {filteredEvents.length} {filteredEvents.length === 1 ? "evento trovato" : "eventi trovati"}
+            {searchQuery
+              ? `${filteredEvents.length} ${filteredEvents.length === 1 ? "risultato" : "risultati"} per "${searchQuery}"`
+              : `${filteredEvents.length} ${filteredEvents.length === 1 ? "evento trovato" : "eventi trovati"}`}
           </p>
         </div>
 
