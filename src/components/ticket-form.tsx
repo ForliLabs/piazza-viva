@@ -28,14 +28,45 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
     setError(null);
 
     try {
-      const res = await fetch("/api/tickets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create", eventId, name, email, type }),
-      });
-      const data = (await res.json()) as { ticket?: { qrCode: string; price: number | null }; error?: string };
-      if (!res.ok || !data.ticket) throw new Error(data.error || "Errore.");
-      setTicket(data.ticket);
+      if (displayPrice > 0) {
+        // Use checkout endpoint for paid events (may redirect to Stripe)
+        const res = await fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventId,
+            eventTitle,
+            name,
+            email,
+            type,
+            price: displayPrice,
+          }),
+        });
+        const data = (await res.json()) as {
+          checkoutUrl?: string;
+          ticket?: { qrCode: string; price: number | null };
+          error?: string;
+        };
+        if (!res.ok) throw new Error(data.error || "Errore.");
+
+        if (data.checkoutUrl) {
+          window.location.href = data.checkoutUrl;
+          return;
+        }
+        if (data.ticket) {
+          setTicket(data.ticket);
+        }
+      } else {
+        // Free event — use direct ticket creation
+        const res = await fetch("/api/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "create", eventId, name, email, type }),
+        });
+        const data = (await res.json()) as { ticket?: { qrCode: string; price: number | null }; error?: string };
+        if (!res.ok || !data.ticket) throw new Error(data.error || "Errore.");
+        setTicket(data.ticket);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore.");
     } finally {
@@ -106,15 +137,24 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
       </div>
 
       <div className="flex items-center justify-between border-t border-zinc-200 pt-4">
-        <p className="text-lg font-semibold text-zinc-950">
-          {displayPrice > 0 ? `€ ${displayPrice}` : "Gratis"}
-        </p>
+        <div>
+          <p className="text-lg font-semibold text-zinc-950">
+            {displayPrice > 0 ? `€ ${displayPrice}` : "Gratis"}
+          </p>
+          {displayPrice > 0 && (
+            <p className="text-xs text-zinc-500">Pagamento sicuro con Stripe</p>
+          )}
+        </div>
         <button
           type="submit"
           disabled={loading}
           className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-800 disabled:bg-zinc-400"
         >
-          {loading ? "Prenotazione..." : "Prenota ora"}
+          {loading
+            ? "Elaborazione..."
+            : displayPrice > 0
+              ? "Acquista ora"
+              : "Prenota ora"}
         </button>
       </div>
 
