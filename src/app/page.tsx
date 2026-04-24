@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import EventCard from "@/components/event-card";
 import DigestSection from "@/components/digest-section";
+import RecommendedEvents from "@/components/recommended-events";
+import { WebsiteJsonLd } from "@/components/json-ld";
 import { categoryMeta, getFeaturedEvents } from "@/lib/data";
 import { generateDigest } from "@/lib/digest";
 
@@ -22,6 +24,7 @@ export default async function Home() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-6 py-10 lg:px-8 lg:py-16">
+      <WebsiteJsonLd />
       <section className="grid gap-10 rounded-[40px] bg-zinc-950 px-8 py-12 text-white shadow-2xl lg:grid-cols-[1.2fr_0.8fr] lg:px-12 lg:py-16">
         <div className="space-y-8">
           <div className="inline-flex rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur">
@@ -132,6 +135,8 @@ export default async function Home() {
           />
         )}
       </section>
+
+      <RecommendedEvents />
 
       <section className="space-y-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

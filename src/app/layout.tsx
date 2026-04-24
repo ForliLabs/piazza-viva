@@ -7,6 +7,7 @@ import { getLocaleFromCookie } from "@/lib/i18n";
 import UserMenu from "@/components/user-menu";
 import LanguageSwitcher from "@/components/language-switcher";
 import ServiceWorkerRegistration from "@/components/sw-register";
+import BottomNav from "@/components/bottom-nav";
 
 import "./globals.css";
 
@@ -21,9 +22,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PiazzaViva",
+  title: {
+    default: "PiazzaViva — Eventi a Forlì",
+    template: "%s — PiazzaViva",
+  },
   description:
-    "PiazzaViva raccoglie eventi, festival e appuntamenti da vivere a Forlì e dintorni.",
+    "PiazzaViva raccoglie eventi, festival e appuntamenti da vivere a Forlì e dintorni. Scopri concerti, mercati, mostre e momenti della tua città.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"),
+  openGraph: {
+    type: "website",
+    locale: "it_IT",
+    siteName: "PiazzaViva",
+  },
+  alternates: {
+    canonical: "/",
+    languages: {
+      "it-IT": "/",
+      "en-US": "/",
+    },
+  },
 };
 
 const navigation = [
@@ -81,7 +98,9 @@ export default async function RootLayout({
             </div>
           </header>
 
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 pb-20 md:pb-0">{children}</main>
+
+          <BottomNav />
 
           <footer className="border-t border-zinc-200 bg-white">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-8">

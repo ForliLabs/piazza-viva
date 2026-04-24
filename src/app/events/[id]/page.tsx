@@ -5,12 +5,16 @@ import type { Metadata } from "next";
 import EventActions from "@/components/event-actions";
 import EventCard from "@/components/event-card";
 import TicketForm from "@/components/ticket-form";
+import ShareButtons from "@/components/share-buttons";
+import LiveEventStatus from "@/components/live-event-status";
+import { EventJsonLd, BreadcrumbJsonLd } from "@/components/json-ld";
 import {
   formatEventSchedule,
   formatPrice,
   getCategoryMeta,
   getEventById,
   getRelatedEvents,
+  getSeriesEvents,
 } from "@/lib/data";
 
 type EventDetailPageProps = {
@@ -54,9 +58,21 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
   const relatedEvents = await getRelatedEvents(event.id, event.category, 3);
   const category = getCategoryMeta(event.category);
+  const seriesEvents = event.seriesId ? await getSeriesEvents(event.seriesId) : [];
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
+      <EventJsonLd
+        event={event}
+        url={`${process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"}/events/${event.id}`}
+      />
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it" },
+          { name: "Eventi", url: `${process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"}/events` },
+          { name: event.title, url: `${process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"}/events/${event.id}` },
+        ]}
+      />
       <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="rounded-[36px] bg-white p-8 shadow-sm ring-1 ring-zinc-200 lg:p-10">
           <div className="flex flex-wrap gap-3">
@@ -89,7 +105,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           </div>
 
           <div className="mt-8 flex flex-col gap-6">
+            <LiveEventStatus eventId={event.id} />
             <EventActions eventId={event.id} />
+            <ShareButtons
+              title={event.title}
+              url={`${process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"}/events/${event.id}`}
+              description={event.description.slice(0, 160)}
+              eventId={event.id}
+            />
             <div className="space-y-4">
               <h2 className="text-2xl font-semibold text-zinc-950">Descrizione</h2>
               <p className="text-base leading-8 text-zinc-600">{event.description}</p>
@@ -105,6 +128,33 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                 {event.organizerInfo}
               </p>
             </div>
+            {event.seriesId && event.seriesName && (
+              <div className="rounded-[28px] border border-zinc-200 bg-zinc-50 p-6">
+                <p className="text-sm font-semibold uppercase tracking-[0.24em] text-zinc-500">
+                  Parte di una serie
+                </p>
+                <h3 className="mt-3 text-xl font-semibold text-zinc-950">
+                  {event.seriesName}
+                </h3>
+                {seriesEvents.length > 1 && (
+                  <div className="mt-3 space-y-1">
+                    {seriesEvents.slice(0, 5).map((se) => (
+                      <a
+                        key={se.id}
+                        href={`/events/${se.id}`}
+                        className={`block text-sm ${se.id === event.id ? "font-semibold text-rose-700" : "text-zinc-600 hover:text-zinc-950"}`}
+                      >
+                        {se.id === event.id ? "▸ " : ""}
+                        {formatEventSchedule(se)}
+                      </a>
+                    ))}
+                    {seriesEvents.length > 5 && (
+                      <p className="text-xs text-zinc-400">+{seriesEvents.length - 5} altre date</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} />
           </div>
         </div>
