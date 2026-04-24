@@ -25,6 +25,11 @@ model User {
   tickets        Ticket[]
   organizedEvents Event[]         @relation("OrganizerEvents")
   recommendations Recommendation[]
+  notificationPreferences NotificationPreference[]
+  notifications   Notification[]
+  pushSubscriptions PushSubscription[]
+  comments        Comment[]
+  eventPhotos     EventPhoto[]
 }
 
 model Session {
@@ -69,6 +74,8 @@ model Event {
   attendances   EventAttendance[]
   tickets       Ticket[]
   eventViews    EventView[]
+  comments      Comment[]
+  photos        EventPhoto[]
 
   @@index([startDate])
   @@index([category])
@@ -82,6 +89,8 @@ model EventAttendance {
   userId    String
   eventId   String
   type      String   // going | interested
+  visible   Boolean  @default(false) // opt-in visibility for "who's going"
+  groupSize Int      @default(1) // group RSVP support
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -146,4 +155,108 @@ model Recommendation {
 
   @@unique([userId, eventId])
   @@index([userId, score])
+}
+
+// Feature 1: Background Job Queue
+model Job {
+  id           String   @id @default(cuid())
+  type         String   // digest_send | event_reminder | recommendation_refresh | scraper_run | stripe_reconciliation
+  payload      String?  // JSON payload
+  status       String   @default("pending") // pending | running | completed | failed | cancelled
+  scheduledAt  DateTime @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+  error        String?
+  retryCount   Int      @default(0)
+  maxRetries   Int      @default(3)
+  idempotencyKey String? @unique
+  createdAt    DateTime @default(now())
+
+  @@index([status, scheduledAt])
+  @@index([type])
+}
+
+// Feature 6: Notification Orchestrator
+model NotificationPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  channel   String   // email | push | in_app
+  category  String   // events | tickets | social | digest | reminders
+  enabled   Boolean  @default(true)
+  frequency String   @default("instant") // instant | daily | weekly
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel, category])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // event_reminder | ticket_confirmed | new_event | comment | friend_going
+  title     String
+  body      String
+  data      String?  // JSON payload
+  read      Boolean  @default(false)
+  channel   String   @default("in_app") // email | push | in_app
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([createdAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Feature 7: Collaborative Experiences
+model Comment {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  text      String
+  parentId  String?  // for threaded replies (1 level deep)
+  flagged   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+}
+
+model EventPhoto {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  imageUrl  String
+  caption   String?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+// Feature 8: Multi-City Architecture
+model City {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  latitude    Float
+  longitude   Float
+  description String?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
