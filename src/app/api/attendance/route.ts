@@ -15,6 +15,14 @@ export async function POST(request: Request) {
     const result = await toggleAttendance(user.id, body.eventId, body.type);
     const counts = await getEventAttendance(body.eventId);
 
+    // Emit domain event
+    const { emit } = await import("@/lib/events");
+    if (result) {
+      await emit("attendance.created", { userId: user.id, eventId: body.eventId, type: body.type });
+    } else {
+      await emit("attendance.removed", { userId: user.id, eventId: body.eventId });
+    }
+
     return Response.json({ attendance: result, counts });
   } catch (error) {
     return Response.json(

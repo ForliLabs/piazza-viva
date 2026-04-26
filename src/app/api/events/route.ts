@@ -41,6 +41,14 @@ export async function POST(request: Request) {
       image: body.image,
     });
 
+    // Emit domain event
+    const { emit } = await import("@/lib/events");
+    await emit("event.created", {
+      eventId: event.id,
+      category: event.category,
+      organizerId: event.organizerId || undefined,
+    });
+
     return Response.json({ event }, { status: 201 });
   } catch (error) {
     return Response.json(
