@@ -84,6 +84,14 @@ export default async function DashboardEventsPage() {
                   >
                     Dettagli
                   </Link>
+                  {isOrganizer && (
+                    <Link
+                      href={`/dashboard/events/${event.id}`}
+                      className="rounded-full border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      ✏️ Modifica
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>
