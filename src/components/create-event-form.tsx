@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
+import ImageUpload from "@/components/image-upload";
 
 type FormState = {
   titolo: string;
@@ -20,6 +21,8 @@ type FormState = {
     | "social";
   prezzo: string;
   immagine: string;
+  imageUrl: string;
+  capacity: string;
 };
 
 const initialState: FormState = {
@@ -31,6 +34,8 @@ const initialState: FormState = {
   categoria: "cultura",
   prezzo: "",
   immagine: "",
+  imageUrl: "",
+  capacity: "",
 };
 
 const categoryOptions = [
@@ -91,6 +96,8 @@ export default function CreateEventForm() {
           category: form.categoria,
           price: form.prezzo ? Number(form.prezzo) : null,
           image: form.immagine,
+          imageUrl: form.imageUrl || undefined,
+          capacity: form.capacity ? Number(form.capacity) : undefined,
           organizer: "Community PiazzaViva",
           organizerInfo:
             "Evento inviato tramite il form di pubblicazione di PiazzaViva.",
@@ -200,15 +207,32 @@ export default function CreateEventForm() {
         </label>
 
         <label className="space-y-2 text-sm font-medium text-zinc-700">
-          <span>Immagine</span>
+          <span>Capienza massima</span>
           <input
-            value={form.immagine}
-            onChange={(event) => updateField("immagine", event.target.value)}
+            type="number"
+            min="1"
+            value={form.capacity}
+            onChange={(event) => updateField("capacity", event.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
-            placeholder="URL o breve nota visiva"
+            placeholder="Lascia vuoto per nessun limite"
           />
         </label>
       </div>
+
+      <ImageUpload
+        currentUrl={form.imageUrl || null}
+        onUpload={(url) => updateField("imageUrl", url)}
+      />
+
+      <label className="block space-y-2 text-sm font-medium text-zinc-700">
+        <span>Nota visiva (se nessuna immagine)</span>
+        <input
+          value={form.immagine}
+          onChange={(event) => updateField("immagine", event.target.value)}
+          className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
+          placeholder="Breve descrizione visiva dell'evento"
+        />
+      </label>
 
       <label className="block space-y-2 text-sm font-medium text-zinc-700">
         <span>Indirizzo / punto di ritrovo</span>

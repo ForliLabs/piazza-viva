@@ -8,6 +8,8 @@ import UserMenu from "@/components/user-menu";
 import LanguageSwitcher from "@/components/language-switcher";
 import ServiceWorkerRegistration from "@/components/sw-register";
 import BottomNav from "@/components/bottom-nav";
+import NotificationBell from "@/components/notification-bell";
+import CitySelector from "@/components/city-selector";
 
 import "./globals.css";
 
@@ -84,6 +86,7 @@ export default async function RootLayout({
               </Link>
 
               <nav className="hidden items-center gap-2 md:flex">
+                <CitySelector />
                 {navigation.map((item) => (
                   <Link
                     key={item.href}
@@ -93,6 +96,7 @@ export default async function RootLayout({
                     {item.label}
                   </Link>
                 ))}
+                <NotificationBell />
                 <UserMenu user={user ? { name: user.name, email: user.email, role: user.role } : null} />
               </nav>
             </div>

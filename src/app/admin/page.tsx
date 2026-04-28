@@ -131,7 +131,7 @@ export default async function AdminPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <Link
           href="/admin/users"
           className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 hover:shadow-md"
@@ -155,6 +155,22 @@ export default async function AdminPage() {
           <p className="text-2xl">📋</p>
           <h3 className="mt-3 font-semibold text-zinc-950">Coda moderazione</h3>
           <p className="mt-1 text-sm text-zinc-600">Approva o rifiuta eventi in bozza.</p>
+        </Link>
+        <Link
+          href="/admin/jobs"
+          className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 hover:shadow-md"
+        >
+          <p className="text-2xl">⚙️</p>
+          <h3 className="mt-3 font-semibold text-zinc-950">Job Queue</h3>
+          <p className="mt-1 text-sm text-zinc-600">Processi in background e schedulati.</p>
+        </Link>
+        <Link
+          href="/admin/ai"
+          className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 hover:shadow-md"
+        >
+          <p className="text-2xl">🤖</p>
+          <h3 className="mt-3 font-semibold text-zinc-950">AI Intelligence</h3>
+          <p className="mt-1 text-sm text-zinc-600">Classificazione e NLU search.</p>
         </Link>
       </div>
     </div>

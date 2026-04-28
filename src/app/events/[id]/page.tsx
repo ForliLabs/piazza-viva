@@ -7,6 +7,8 @@ import EventCard from "@/components/event-card";
 import TicketForm from "@/components/ticket-form";
 import ShareButtons from "@/components/share-buttons";
 import LiveEventStatus from "@/components/live-event-status";
+import CommentThread from "@/components/comment-thread";
+import WhosGoing from "@/components/whos-going";
 import { EventJsonLd, BreadcrumbJsonLd } from "@/components/json-ld";
 import {
   formatEventSchedule,
@@ -156,6 +158,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               </div>
             )}
             <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} />
+            <WhosGoing eventId={event.id} />
+            <CommentThread eventId={event.id} />
           </div>
         </div>
 
