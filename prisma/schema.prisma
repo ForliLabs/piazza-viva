@@ -18,6 +18,13 @@ model User {
   bio            String?
   interests      String?          // comma-separated category slugs
   role           String           @default("user") // user | organizer | admin
+  stripeAccountId   String?       // Stripe Connect account ID
+  stripeOnboarded   Boolean       @default(false)
+  commissionRate    Float?        // custom commission rate (null = default 5%)
+  verificationTier  String        @default("unverified") // unverified | verified | municipal_partner | featured_partner
+  calendarToken     String?       @unique // token for calendar feed auth
+  onboardingStep    Int           @default(0) // progressive onboarding progress
+  viewCount         Int           @default(0) // anonymous view counter for soft prompts
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   sessions       Session[]
@@ -30,6 +37,13 @@ model User {
   pushSubscriptions PushSubscription[]
   comments        Comment[]
   eventPhotos     EventPhoto[]
+  waitlistEntries Waitlist[]
+  eventRequests   EventRequest[]
+  verifications   OrganizerVerification[]
+  reviewedVerifications OrganizerVerification[] @relation("ReviewedVerifications")
+  eventReports    EventReport[]
+  claimedVenues   Venue[]        @relation("ClaimedVenues")
+  payouts         Payout[]
 }
 
 model Session {
@@ -67,21 +81,26 @@ model Event {
   recurrenceRule String? // iCal RRULE format (e.g. FREQ=WEEKLY;COUNT=12)
   stripePaymentId String?
   stripeSessionId String?
+  venueId       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   organizerId   String?
   organizerUser User?    @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  venueRef      Venue?   @relation(fields: [venueId], references: [id])
   attendances   EventAttendance[]
   tickets       Ticket[]
   eventViews    EventView[]
   comments      Comment[]
   photos        EventPhoto[]
+  waitlist      Waitlist[]
+  reports       EventReport[]
 
   @@index([startDate])
   @@index([category])
   @@index([city])
   @@index([status])
   @@index([seriesId])
+  @@index([venueId])
 }
 
 model EventAttendance {
@@ -137,11 +156,15 @@ model EventView {
   utmMedium String?
   utmCampaign String?
   referrer  String?
+  action    String   @default("impression") // impression | detail_view | rsvp_intent | ticket_start | payment_complete | check_in
+  sessionId String?  // browser session for funnel tracking
   createdAt DateTime @default(now())
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
   @@index([createdAt])
+  @@index([action])
+  @@index([sessionId])
 }
 
 model Recommendation {
@@ -259,4 +282,133 @@ model City {
   enabled     Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// ── Iteration 4 Models ────────────────────────────────────────────────────
+
+// Feature 45: Venue Intelligence Graph
+model Venue {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  address       String
+  city          String   @default("Forlì")
+  latitude      Float
+  longitude     Float
+  capacity      Int?
+  accessibility String?  // JSON: wheelchair, parking, etc.
+  photos        String?  // JSON array of URLs
+  description   String?
+  rating        Float?
+  claimedById   String?
+  claimStatus   String   @default("unclaimed") // unclaimed | pending | approved
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  claimedBy     User?    @relation("ClaimedVenues", fields: [claimedById], references: [id])
+  events        Event[]
+
+  @@index([city])
+  @@index([slug])
+}
+
+// Feature 46: Stripe Connect Payouts
+model Payout {
+  id              String   @id @default(cuid())
+  userId          String
+  stripeTransferId String?
+  amount          Float
+  commission      Float
+  netAmount       Float
+  currency        String   @default("eur")
+  status          String   @default("pending") // pending | completed | failed
+  eventId         String?
+  description     String?
+  createdAt       DateTime @default(now())
+  completedAt     DateTime?
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+// Feature 48: Waitlist & Demand Signals
+model Waitlist {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  position  Int
+  notified  Boolean  @default(false)
+  claimedAt DateTime?
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([eventId, position])
+}
+
+model EventRequest {
+  id          String   @id @default(cuid())
+  userId      String
+  category    String
+  title       String
+  description String?
+  upvotes     Int      @default(1)
+  status      String   @default("open") // open | fulfilled | closed
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([status])
+}
+
+// Feature 50: Organizer Verification & Trust
+model OrganizerVerification {
+  id           String    @id @default(cuid())
+  userId       String
+  documentType String    // partita_iva | association | municipal_letter
+  documentUrl  String
+  status       String    @default("pending") // pending | approved | rejected | more_info
+  reviewNotes  String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  tier         String    @default("verified") // verified | municipal_partner | featured_partner
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?     @relation("ReviewedVerifications", fields: [reviewedById], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}
+
+model EventReport {
+  id         String   @id @default(cuid())
+  eventId    String
+  userId     String
+  category   String   // spam | misleading | inappropriate | other
+  reason     String?
+  status     String   @default("pending") // pending | reviewed | dismissed
+  createdAt  DateTime @default(now())
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([status])
+}
+
+// Feature 51: Analytics Funnel Events
+model FunnelEvent {
+  id        String   @id @default(cuid())
+  eventId   String
+  sessionId String
+  action    String   // impression | detail_view | rsvp_intent | ticket_start | payment_complete | check_in
+  channel   String?  // organic | whatsapp | telegram | direct | email
+  userId    String?
+  metadata  String?  // JSON
+  createdAt DateTime @default(now())
+
+  @@index([eventId, action])
+  @@index([sessionId])
+  @@index([createdAt])
 }
