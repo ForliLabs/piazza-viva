@@ -10,6 +10,7 @@ import ServiceWorkerRegistration from "@/components/sw-register";
 import BottomNav from "@/components/bottom-nav";
 import NotificationBell from "@/components/notification-bell";
 import CitySelector from "@/components/city-selector";
+import SkipNavigation from "@/components/skip-navigation";
 
 import "./globals.css";
 
@@ -72,11 +73,12 @@ export default async function RootLayout({
       </head>
       <body className="min-h-full bg-[#fffaf5] text-zinc-950">
         <ServiceWorkerRegistration />
+        <SkipNavigation />
         <div className="flex min-h-screen flex-col">
-          <header className="border-b border-zinc-200/80 bg-white/90 backdrop-blur">
+          <header className="border-b border-zinc-200/80 bg-white/90 backdrop-blur" role="banner">
             <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
-              <Link href="/" className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 text-sm font-bold text-white">
+              <Link href="/" className="flex items-center gap-3" aria-label="PiazzaViva — Torna alla home">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 text-sm font-bold text-white" aria-hidden="true">
                   PV
                 </span>
                 <div>
@@ -85,7 +87,7 @@ export default async function RootLayout({
                 </div>
               </Link>
 
-              <nav className="hidden items-center gap-2 md:flex">
+              <nav className="hidden items-center gap-2 md:flex" aria-label="Navigazione principale">
                 <CitySelector />
                 {navigation.map((item) => (
                   <Link
@@ -102,11 +104,11 @@ export default async function RootLayout({
             </div>
           </header>
 
-          <main className="flex-1 pb-20 md:pb-0">{children}</main>
+          <main id="main-content" className="flex-1 pb-20 md:pb-0" role="main">{children}</main>
 
           <BottomNav />
 
-          <footer className="border-t border-zinc-200 bg-white">
+          <footer className="border-t border-zinc-200 bg-white" role="contentinfo">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-8">
               <div className="space-y-2">
                 <p className="text-lg font-semibold">PiazzaViva</p>
