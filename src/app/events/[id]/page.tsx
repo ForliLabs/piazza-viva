@@ -9,6 +9,7 @@ import ShareButtons from "@/components/share-buttons";
 import LiveEventStatus from "@/components/live-event-status";
 import CommentThread from "@/components/comment-thread";
 import WhosGoing from "@/components/whos-going";
+import AddToCalendar from "@/components/add-to-calendar";
 import { EventJsonLd, BreadcrumbJsonLd } from "@/components/json-ld";
 import {
   formatEventSchedule,
@@ -114,6 +115,18 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               url={`${process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"}/events/${event.id}`}
               description={event.description.slice(0, 160)}
               eventId={event.id}
+            />
+            <AddToCalendar
+              eventId={event.id}
+              title={event.title}
+              startDate={event.startDate}
+              endDate={event.endDate}
+              venue={event.venue}
+              address={event.address}
+              city={event.city}
+              description={event.description}
+              latitude={event.latitude}
+              longitude={event.longitude}
             />
             <div className="space-y-4">
               <h2 className="text-2xl font-semibold text-zinc-950">Descrizione</h2>
