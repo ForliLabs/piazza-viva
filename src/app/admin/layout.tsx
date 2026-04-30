@@ -10,6 +10,9 @@ const adminNav = [
   { href: "/admin/events", label: "Eventi", icon: "📅" },
   { href: "/admin/queue", label: "Coda moderazione", icon: "📋" },
   { href: "/admin/sources", label: "Sorgenti scraper", icon: "🔗" },
+  { href: "/admin/health", label: "System Health", icon: "🩺" },
+  { href: "/admin/verifications", label: "Verifiche", icon: "✓" },
+  { href: "/admin/analytics", label: "Analytics", icon: "📈" },
 ];
 
 export default async function AdminLayout({
