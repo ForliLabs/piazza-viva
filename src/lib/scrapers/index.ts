@@ -180,20 +180,70 @@ export async function getScrapingSources() {
   });
 }
 
-// Run all scrapers
+// Levenshtein distance for fuzzy deduplication
+function levenshteinDistance(a: string, b: string): number {
+  const matrix: number[][] = [];
+  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      const cost = b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1;
+      matrix[i][j] = Math.min(matrix[i - 1][j] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j - 1] + cost);
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+export function isFuzzyDuplicate(a: string, b: string, threshold = 0.3): boolean {
+  const normalA = a.toLowerCase().trim();
+  const normalB = b.toLowerCase().trim();
+  if (normalA === normalB) return true;
+  const maxLen = Math.max(normalA.length, normalB.length);
+  if (maxLen === 0) return true;
+  const distance = levenshteinDistance(normalA, normalB);
+  return distance / maxLen <= threshold;
+}
+
+// Create adapter from source config
+function createAdapter(source: { name: string; type: string; url: string }): SourceAdapter | null {
+  if (source.type === "rss") {
+    // Use ForlìToday adapter for forlitoday URLs, generic RSS otherwise
+    if (source.url.includes("forlitoday")) {
+      const { ForliTodayAdapter } = require("./forlitoday");
+      return new ForliTodayAdapter(source.url);
+    }
+    return new RSSAdapter(source.name, source.url);
+  }
+
+  if (source.type === "web") {
+    if (source.url.includes("unibo")) {
+      const { UniversityAdapter } = require("./university");
+      return new UniversityAdapter(source.url);
+    }
+    if (source.url.includes("comune.forli")) {
+      const { MunicipalAdapter } = require("./municipal");
+      return new MunicipalAdapter(source.url);
+    }
+  }
+
+  return null;
+}
+
+// Run all scrapers with orchestration and health reporting
 export async function runAllScrapers() {
   const sources = await getScrapingSources();
-  const allResults = { totalIngested: 0, totalDuplicates: 0, totalErrors: 0, sources: 0 };
+  const allResults = {
+    totalIngested: 0,
+    totalDuplicates: 0,
+    totalErrors: 0,
+    sources: 0,
+    sourceResults: [] as Array<{ name: string; ingested: number; duplicates: number; errors: number }>,
+  };
 
   for (const source of sources) {
     try {
-      let adapter: SourceAdapter;
-
-      if (source.type === "rss") {
-        adapter = new RSSAdapter(source.name, source.url);
-      } else {
-        continue; // Other types can be added later
-      }
+      const adapter = createAdapter(source);
+      if (!adapter) continue;
 
       const events = await adapter.scrape();
       const results = await ingestScrapedEvents(events);
@@ -202,6 +252,12 @@ export async function runAllScrapers() {
       allResults.totalDuplicates += results.duplicates;
       allResults.totalErrors += results.errors;
       allResults.sources++;
+      allResults.sourceResults.push({
+        name: source.name,
+        ingested: results.ingested,
+        duplicates: results.duplicates,
+        errors: results.errors,
+      });
 
       // Update last scraped timestamp
       await prisma.scrapedSource.update({
@@ -214,4 +270,34 @@ export async function runAllScrapers() {
   }
 
   return allResults;
+}
+
+// Get scraper pipeline health
+export async function getScraperHealth() {
+  const sources = await prisma.scrapedSource.findMany({
+    orderBy: { name: "asc" },
+  });
+
+  const recentEvents = await prisma.event.count({
+    where: {
+      source: "scraped",
+      createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+    },
+  });
+
+  const totalScraped = await prisma.event.count({ where: { source: "scraped" } });
+  const draftScraped = await prisma.event.count({ where: { source: "scraped", status: "draft" } });
+
+  return {
+    sources: sources.map((s) => ({
+      ...s,
+      lastScraped: s.lastScraped?.toISOString() || null,
+      stale: s.lastScraped ? Date.now() - s.lastScraped.getTime() > 24 * 60 * 60 * 1000 : true,
+    })),
+    stats: {
+      totalScraped,
+      draftScraped,
+      recentEvents,
+    },
+  };
 }
