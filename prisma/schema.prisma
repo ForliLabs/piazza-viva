@@ -44,6 +44,8 @@ model User {
   eventReports    EventReport[]
   claimedVenues   Venue[]        @relation("ClaimedVenues")
   payouts         Payout[]
+  follows         Follow[]
+  pledges         EventPledge[]
 }
 
 model Session {
@@ -94,6 +96,8 @@ model Event {
   photos        EventPhoto[]
   waitlist      Waitlist[]
   reports       EventReport[]
+  socialSignals SocialSignal[]
+  memory        EventMemory?
 
   @@index([startDate])
   @@index([category])
@@ -138,14 +142,15 @@ model Ticket {
 }
 
 model ScrapedSource {
-  id          String   @id @default(cuid())
-  name        String
-  type        String   // rss | web | facebook
-  url         String
-  enabled     Boolean  @default(true)
-  lastScraped DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String         @id @default(cuid())
+  name          String
+  type          String         // rss | web | facebook | social
+  url           String
+  enabled       Boolean        @default(true)
+  lastScraped   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  socialSignals SocialSignal[]
 }
 
 model EventView {
@@ -288,24 +293,30 @@ model City {
 
 // Feature 45: Venue Intelligence Graph
 model Venue {
-  id            String   @id @default(cuid())
-  name          String
-  slug          String   @unique
-  address       String
-  city          String   @default("Forlì")
-  latitude      Float
-  longitude     Float
-  capacity      Int?
-  accessibility String?  // JSON: wheelchair, parking, etc.
-  photos        String?  // JSON array of URLs
-  description   String?
-  rating        Float?
-  claimedById   String?
-  claimStatus   String   @default("unclaimed") // unclaimed | pending | approved
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  claimedBy     User?    @relation("ClaimedVenues", fields: [claimedById], references: [id])
-  events        Event[]
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  address           String
+  city              String   @default("Forlì")
+  latitude          Float
+  longitude         Float
+  capacity          Int?
+  accessibility     String?  // JSON: wheelchair, parking, etc.
+  photos            String?  // JSON array of URLs
+  description       String?
+  rating            Float?
+  claimedById       String?
+  claimStatus       String   @default("unclaimed") // unclaimed | pending | approved
+  vibes             String?  // JSON array of AI-generated vibe tags
+  avgConversionRate Float?
+  avgTicketPrice    Float?
+  successRate       Float?
+  availability      String?  // JSON weekly availability matrix
+  preferredCategories String? // comma-separated category slugs
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  claimedBy         User?    @relation("ClaimedVenues", fields: [claimedById], references: [id])
+  events            Event[]
 
   @@index([city])
   @@index([slug])
@@ -349,15 +360,20 @@ model Waitlist {
 }
 
 model EventRequest {
-  id          String   @id @default(cuid())
-  userId      String
-  category    String
-  title       String
-  description String?
-  upvotes     Int      @default(1)
-  status      String   @default("open") // open | fulfilled | closed
-  createdAt   DateTime @default(now())
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String        @id @default(cuid())
+  userId          String
+  category        String
+  title           String
+  description     String?
+  upvotes         Int           @default(1)
+  status          String        @default("open") // open | fulfilled | closed
+  pledgeTarget    Float?
+  pledgeCurrent   Float         @default(0)
+  pledgeDeadline  DateTime?
+  fulfilledByEventId String?
+  createdAt       DateTime      @default(now())
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pledges         EventPledge[]
 
   @@index([category])
   @@index([status])
@@ -411,4 +427,68 @@ model FunnelEvent {
   @@index([eventId, action])
   @@index([sessionId])
   @@index([createdAt])
+}
+
+model Follow {
+  id         String   @id @default(cuid())
+  followerId String
+  targetType String   // user | organizer | venue
+  targetId   String
+  createdAt  DateTime @default(now())
+  follower   User     @relation(fields: [followerId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, targetType, targetId])
+  @@index([targetType, targetId])
+}
+
+model SocialSignal {
+  id                String         @id @default(cuid())
+  sourceId          String?
+  platform          String
+  channelName       String?
+  signalText        String
+  sourceUrl         String?
+  confidence        Float?
+  extractedEventData String?
+  status            String         @default("pending") // pending | drafted | reviewed | rejected
+  eventId           String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  source            ScrapedSource? @relation(fields: [sourceId], references: [id])
+  event             Event?         @relation(fields: [eventId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([platform])
+}
+
+model EventPledge {
+  id                   String       @id @default(cuid())
+  requestId            String
+  userId               String
+  amount               Float
+  status               String       @default("held") // held | released | refunded | cancelled
+  stripePaymentIntentId String?
+  note                 String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  releasedAt           DateTime?
+  refundedAt           DateTime?
+  request              EventRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, userId])
+  @@index([requestId, status])
+}
+
+model EventMemory {
+  id             String   @id @default(cuid())
+  eventId        String   @unique
+  summary        String
+  photoHighlights String?
+  attendeeCount  Int      @default(0)
+  checkInRate    Float?
+  keyMoments     String?
+  generatedAt    DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
