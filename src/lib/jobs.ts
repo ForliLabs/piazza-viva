@@ -5,7 +5,9 @@ export type JobType =
   | "event_reminder"
   | "recommendation_refresh"
   | "scraper_run"
-  | "stripe_reconciliation";
+  | "stripe_reconciliation"
+  | "social_signal_ingest"
+  | "event_memory_generate";
 
 export type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 
@@ -107,6 +109,12 @@ async function executeJob(type: JobType, payload: Record<string, unknown>) {
       break;
     case "stripe_reconciliation":
       await executeStripeReconciliation();
+      break;
+    case "social_signal_ingest":
+      await executeSocialSignalIngest(payload);
+      break;
+    case "event_memory_generate":
+      await executeEventMemoryGenerate(payload);
       break;
     default:
       throw new Error(`Unknown job type: ${type}`);
@@ -248,6 +256,24 @@ async function executeStripeReconciliation() {
   });
 
   console.log(`[Job] Reconciled ${staleTickets.count} stale payment tickets`);
+}
+
+async function executeSocialSignalIngest(payload: Record<string, unknown>) {
+  const { ingestSocialSignal } = await import("@/lib/social-signals");
+  await ingestSocialSignal({
+    sourceId: payload.sourceId as string | undefined,
+    platform: (payload.platform as string) || "telegram",
+    channelName: payload.channelName as string | undefined,
+    signalText: (payload.signalText as string) || "",
+    sourceUrl: payload.sourceUrl as string | undefined,
+  });
+}
+
+async function executeEventMemoryGenerate(payload: Record<string, unknown>) {
+  const eventId = payload.eventId as string | undefined;
+  if (!eventId) return;
+  const { generateEventMemory } = await import("@/lib/memory");
+  await generateEventMemory(eventId);
 }
 
 export async function getJobStats() {

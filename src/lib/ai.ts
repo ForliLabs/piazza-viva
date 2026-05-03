@@ -2,6 +2,7 @@
 // Provides event classification, description enhancement, NLU search, and translation
 // Gracefully falls back to existing logic when API is unavailable
 
+import { prisma } from "@/lib/db";
 import type { EventCategory } from "@/lib/types";
 
 type OpenAIResponse = {
@@ -269,6 +270,312 @@ export async function translateToItalian(text: string): Promise<string> {
   );
 
   return result?.content || text;
+}
+
+// ── Moonshot Helpers ────────────────────────────────────────────────────
+
+export type SignalExtraction = {
+  title: string;
+  description: string;
+  startDate: string;
+  venue: string;
+  address: string;
+  city: string;
+  category: EventCategory;
+  organizer: string;
+  organizerInfo: string;
+  price: number | null;
+  confidence: number;
+};
+
+function parseDateFromSignal(text: string) {
+  const dateMatch = text.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+  if (dateMatch) {
+    const day = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]) - 1;
+    const year = Number(dateMatch[3].length === 2 ? `20${dateMatch[3]}` : dateMatch[3]);
+    return new Date(year, month, day, 20, 30).toISOString();
+  }
+
+  const lower = text.toLowerCase();
+  if (lower.includes("stasera")) {
+    const today = new Date();
+    today.setHours(20, 30, 0, 0);
+    return today.toISOString();
+  }
+
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  nextWeek.setHours(20, 30, 0, 0);
+  return nextWeek.toISOString();
+}
+
+function extractVenueFromSignalText(text: string) {
+  const match = text.match(/(?:presso|da|a|@|luogo|location)\s+([^\n,.;]{3,80})/i);
+  return match?.[1]?.trim() || "Luogo da confermare";
+}
+
+function extractPriceFromSignalText(text: string) {
+  const match = text.match(/(?:€|euro)\s?(\d+(?:[\.,]\d{1,2})?)/i);
+  if (!match) return null;
+  return Number(match[1].replace(",", "."));
+}
+
+export async function extractEventFromSignal(params: {
+  text: string;
+  platform: string;
+  channelName?: string;
+  sourceUrl?: string;
+  city?: string;
+}): Promise<SignalExtraction> {
+  const fallbackCategory = await classifyEvent(params.channelName || params.platform, params.text);
+  const firstLine = params.text.split(/\n+/).map((line) => line.trim()).find(Boolean) || `${params.platform} signal`;
+  const heuristic: SignalExtraction = {
+    title: firstLine.slice(0, 90),
+    description: params.text.slice(0, 400),
+    startDate: parseDateFromSignal(params.text),
+    venue: extractVenueFromSignalText(params.text),
+    address: extractVenueFromSignalText(params.text),
+    city: params.city || "Forlì",
+    category: fallbackCategory.category,
+    organizer: params.channelName || `${params.platform} community`,
+    organizerInfo: `Segnale social raccolto da ${params.platform}${params.sourceUrl ? ` · ${params.sourceUrl}` : ""}`,
+    price: extractPriceFromSignalText(params.text),
+    confidence: fallbackCategory.confidence,
+  };
+
+  const result = await callOpenAI(
+    "You extract structured event data from noisy Italian social posts. Return strict JSON with keys title, description, startDate, venue, address, city, category, organizer, organizerInfo, price, confidence. Use one category from cultura|musica|cibo|sport|universita|famiglia|tradizione|social.",
+    `Platform: ${params.platform}\nChannel: ${params.channelName || "unknown"}\nPost:\n${params.text}`,
+    250,
+  );
+
+  if (!result) return heuristic;
+
+  try {
+    const parsed = JSON.parse(result.content) as Partial<SignalExtraction>;
+    return {
+      ...heuristic,
+      ...parsed,
+      category: CATEGORIES.includes(parsed.category as EventCategory)
+        ? (parsed.category as EventCategory)
+        : heuristic.category,
+      confidence: typeof parsed.confidence === "number" ? parsed.confidence : heuristic.confidence,
+      price: typeof parsed.price === "number" ? parsed.price : heuristic.price,
+      startDate: parsed.startDate || heuristic.startDate,
+    };
+  } catch {
+    return heuristic;
+  }
+}
+
+export async function forecastAttendance(params: {
+  eventId?: string;
+  category: EventCategory;
+  city?: string;
+  price?: number | null;
+}) {
+  const history = await prisma.event.findMany({
+    where: {
+      category: params.category,
+      city: params.city || "Forlì",
+      startDate: { lt: new Date() },
+      status: "published",
+    },
+    include: {
+      attendances: { where: { type: "going" } },
+      tickets: { where: { status: { in: ["active", "used"] } } },
+    },
+    orderBy: { startDate: "desc" },
+    take: 12,
+  });
+
+  const sample = history.map((event) => {
+    const attendance = event.attendances.reduce((total, item) => total + Math.max(1, item.groupSize), 0);
+    const tickets = event.tickets.length;
+    return Math.max(attendance, tickets, 12);
+  });
+
+  const average = sample.length > 0
+    ? Math.round(sample.reduce((total, value) => total + value, 0) / sample.length)
+    : 45;
+
+  const benchmark = await prisma.event.aggregate({
+    where: {
+      category: params.category,
+      city: params.city || "Forlì",
+      price: { not: null },
+    },
+    _avg: { price: true },
+  });
+
+  let expectedAttendance = average;
+  if (params.price && benchmark._avg.price && params.price > benchmark._avg.price * 1.25) {
+    expectedAttendance = Math.max(12, Math.round(expectedAttendance * 0.88));
+  }
+
+  return {
+    expectedAttendance,
+    expectedRange: [Math.max(8, Math.round(expectedAttendance * 0.75)), Math.round(expectedAttendance * 1.2)] as [number, number],
+    confidence: sample.length >= 8 ? "alta" : sample.length >= 4 ? "media" : "iniziale",
+    reasoning: sample.length > 0
+      ? `Basato su ${sample.length} eventi storici nella categoria ${params.category} a ${params.city || "Forlì"}.`
+      : `Non ci sono abbastanza comparabili: previsione bootstrap dai segnali di piattaforma.`,
+  };
+}
+
+export async function suggestTicketPrice(params: {
+  category: EventCategory;
+  city?: string;
+  currentPrice?: number | null;
+}) {
+  const benchmark = await prisma.event.aggregate({
+    where: {
+      category: params.category,
+      city: params.city || "Forlì",
+      price: { not: null },
+    },
+    _avg: { price: true },
+  });
+
+  const suggestedPrice = benchmark._avg.price ? Math.round(benchmark._avg.price * 100) / 100 : params.currentPrice ?? null;
+
+  return {
+    suggestedPrice,
+    benchmark: benchmark._avg.price ? Math.round(benchmark._avg.price * 100) / 100 : null,
+    reasoning: suggestedPrice === null
+      ? "Gli eventi simili tendono a essere gratuiti o a donazione libera."
+      : `Benchmark storico costruito sulle uscite a pagamento della stessa categoria in città.`,
+  };
+}
+
+export async function detectScheduleConflicts(params: {
+  eventId?: string;
+  startDate: string;
+  city?: string;
+  category?: string;
+}) {
+  const start = new Date(params.startDate);
+  const dayStart = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+  const conflicts = await prisma.event.findMany({
+    where: {
+      id: params.eventId ? { not: params.eventId } : undefined,
+      city: params.city || "Forlì",
+      status: "published",
+      startDate: { gte: dayStart, lt: dayEnd },
+    },
+    select: { id: true, title: true, venue: true, category: true },
+    orderBy: { startDate: "asc" },
+    take: 6,
+  });
+
+  return conflicts.map((conflict) => ({
+    ...conflict,
+    risk: conflict.category === params.category ? "alto" : conflicts.length >= 4 ? "medio" : "basso",
+  }));
+}
+
+export async function recommendScheduleOptions(params: {
+  category: EventCategory;
+  city?: string;
+  baseDate?: string;
+}) {
+  const anchor = params.baseDate ? new Date(params.baseDate) : new Date();
+  const options = Array.from({ length: 5 }, (_, index) => {
+    const date = new Date(anchor.getTime() + (index + 1) * 24 * 60 * 60 * 1000);
+    date.setHours(20, 30, 0, 0);
+    return date;
+  });
+
+  const counts = await Promise.all(options.map(async (date) => {
+    const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    const sameDay = await prisma.event.count({
+      where: {
+        city: params.city || "Forlì",
+        startDate: { gte: dayStart, lt: dayEnd },
+        status: "published",
+      },
+    });
+
+    return {
+      date: date.toISOString(),
+      score: Math.max(35, 100 - sameDay * 12 - (date.getDay() === 1 ? 10 : 0)),
+      note: sameDay === 0 ? "Slot libero con concorrenza quasi nulla." : `${sameDay} eventi già programmati in città.`,
+    };
+  }));
+
+  return counts.sort((a, b) => b.score - a.score).slice(0, 3);
+}
+
+export async function generateMarketingCopy(params: {
+  title: string;
+  description: string;
+  venue: string;
+  city: string;
+  startDate: string;
+  price: number | null;
+}) {
+  const fallback = {
+    whatsapp: `${params.title} · ${new Date(params.startDate).toLocaleDateString("it-IT", { day: "numeric", month: "long" })} da ${params.venue}. ${params.price ? `Ingresso €${params.price}.` : "Ingresso libero."} ${params.description.slice(0, 120)}...`,
+    instagram: `${params.title} arriva a ${params.city}. ${params.description.slice(0, 140)} #Forli #PiazzaViva #eventi`,
+    email: `Nuovo appuntamento da non perdere: ${params.title} a ${params.venue}. ${params.description.slice(0, 160)}`,
+  };
+
+  const result = await callOpenAI(
+    "Write three concise promotional copies in Italian. Return strict JSON with keys whatsapp, instagram, email.",
+    `Titolo: ${params.title}\nDescrizione: ${params.description}\nVenue: ${params.venue}\nCittà: ${params.city}\nData: ${params.startDate}\nPrezzo: ${params.price ?? "gratis"}`,
+    220,
+  );
+
+  if (!result) return fallback;
+
+  try {
+    return { ...fallback, ...(JSON.parse(result.content) as Partial<typeof fallback>) };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function buildOrganizerCopilot(eventId: string) {
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event) throw new Error("Evento non trovato.");
+
+  const [forecast, pricing, conflicts, schedule, copy] = await Promise.all([
+    forecastAttendance({
+      eventId,
+      category: event.category as EventCategory,
+      city: event.city,
+      price: event.price,
+    }),
+    suggestTicketPrice({
+      category: event.category as EventCategory,
+      city: event.city,
+      currentPrice: event.price,
+    }),
+    detectScheduleConflicts({
+      eventId,
+      startDate: event.startDate.toISOString(),
+      city: event.city,
+      category: event.category,
+    }),
+    recommendScheduleOptions({
+      category: event.category as EventCategory,
+      city: event.city,
+      baseDate: event.startDate.toISOString(),
+    }),
+    generateMarketingCopy({
+      title: event.title,
+      description: event.description,
+      venue: event.venue,
+      city: event.city,
+      startDate: event.startDate.toISOString(),
+      price: event.price,
+    }),
+  ]);
+
+  return { forecast, pricing, conflicts, schedule, copy };
 }
 
 // ── Usage Stats ─────────────────────────────────────────────────────────

@@ -1,28 +1,69 @@
+/**
+ * @module auth
+ * Authentication and session management for PiazzaViva.
+ *
+ * Uses PBKDF2 (SHA-512, 10K iterations) for password hashing and
+ * cryptographically random session tokens stored as httpOnly cookies.
+ * Sessions expire after 30 days.
+ *
+ * Also manages event attendance (going/interested) with group RSVP
+ * and opt-in visibility for the "who's going" feature.
+ */
+
 import { prisma } from "@/lib/db";
 import { cookies } from "next/headers";
 import crypto from "crypto";
 
+/** Name of the session cookie set on the client. */
 const SESSION_COOKIE = "pv_session";
+
+/** Session duration in milliseconds (30 days). */
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+/**
+ * Hash a password using PBKDF2 with the given salt.
+ * @param password - The plaintext password.
+ * @param salt - The hex-encoded salt.
+ * @returns The hex-encoded hash.
+ */
 function hashPassword(password: string, salt: string): string {
   return crypto.pbkdf2Sync(password, salt, 10000, 64, "sha512").toString("hex");
 }
 
+/**
+ * Generate a cryptographically random 16-byte salt.
+ * @returns The hex-encoded salt string.
+ */
 function generateSalt(): string {
   return crypto.randomBytes(16).toString("hex");
 }
 
+/**
+ * Verify a plaintext password against a stored `salt:hash` string.
+ * @param password - The plaintext password to verify.
+ * @param stored - The stored password in `salt:hash` format.
+ * @returns `true` if the password matches.
+ */
 export function verifyPassword(password: string, stored: string): boolean {
   const [salt, hash] = stored.split(":");
   return hashPassword(password, salt) === hash;
 }
 
+/**
+ * Create a password hash suitable for storage.
+ * @param password - The plaintext password to hash.
+ * @returns A string in `salt:hash` format.
+ */
 export function createPasswordHash(password: string): string {
   const salt = generateSalt();
   return `${salt}:${hashPassword(password, salt)}`;
 }
 
+/**
+ * Create a new session for a user, setting an httpOnly cookie.
+ * @param userId - The ID of the user to create a session for.
+ * @returns The session token string.
+ */
 export async function createSession(userId: string) {
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE);
@@ -43,6 +84,11 @@ export async function createSession(userId: string) {
   return token;
 }
 
+/**
+ * Get the currently authenticated user from the session cookie.
+ * Automatically cleans up expired sessions.
+ * @returns The user record, or `null` if not authenticated.
+ */
 export async function getCurrentUser() {
   try {
     const cookieStore = await cookies();
@@ -67,6 +113,10 @@ export async function getCurrentUser() {
   }
 }
 
+/**
+ * Log out the current user by deleting the session from the database
+ * and clearing the session cookie.
+ */
 export async function logout() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -77,6 +127,15 @@ export async function logout() {
   }
 }
 
+/**
+ * Register a new user account with email/password authentication.
+ * Automatically creates a session on success.
+ * @param email - The user's email address (must be unique).
+ * @param password - The plaintext password (min 6 characters).
+ * @param name - The user's display name.
+ * @returns The created user record.
+ * @throws {Error} If email already exists or password is too short.
+ */
 export async function registerUser(email: string, password: string, name: string) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -96,6 +155,14 @@ export async function registerUser(email: string, password: string, name: string
   return user;
 }
 
+/**
+ * Authenticate a user by email and password.
+ * Creates a new session on success.
+ * @param email - The user's email address.
+ * @param password - The plaintext password.
+ * @returns The user record.
+ * @throws {Error} If credentials are invalid.
+ */
 export async function loginUser(email: string, password: string) {
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !user.passwordHash) {
@@ -110,28 +177,58 @@ export async function loginUser(email: string, password: string) {
   return user;
 }
 
-export async function toggleAttendance(userId: string, eventId: string, type: "going" | "interested") {
+/**
+ * Toggle event attendance for a user.
+ *
+ * - If no existing attendance: creates one.
+ * - If same type and options: removes it (toggle off).
+ * - If different type/options: updates it.
+ *
+ * @param userId - The user's ID.
+ * @param eventId - The event's ID.
+ * @param type - Attendance type: `"going"` or `"interested"`.
+ * @param options - Optional settings.
+ * @param options.visible - Opt-in visibility for "who's going" (only for `going`).
+ * @param options.groupSize - Group RSVP size (1–12, only for `going`).
+ * @returns The attendance record, or `null` if toggled off.
+ */
+export async function toggleAttendance(
+  userId: string,
+  eventId: string,
+  type: "going" | "interested",
+  options?: { visible?: boolean; groupSize?: number },
+) {
   const existing = await prisma.eventAttendance.findUnique({
     where: { userId_eventId: { userId, eventId } },
   });
 
+  const visible = type === "going" ? !!options?.visible : false;
+  const groupSize = type === "going"
+    ? Math.min(12, Math.max(1, options?.groupSize || existing?.groupSize || 1))
+    : 1;
+
   if (existing) {
-    if (existing.type === type) {
+    if (existing.type === type && existing.visible === visible && existing.groupSize === groupSize) {
       await prisma.eventAttendance.delete({ where: { id: existing.id } });
       return null;
     }
     const updated = await prisma.eventAttendance.update({
       where: { id: existing.id },
-      data: { type },
+      data: { type, visible, groupSize },
     });
     return updated;
   }
 
   return prisma.eventAttendance.create({
-    data: { userId, eventId, type },
+    data: { userId, eventId, type, visible, groupSize },
   });
 }
 
+/**
+ * Get aggregate attendance counts for an event.
+ * @param eventId - The event's ID.
+ * @returns An object with `going` and `interested` counts.
+ */
 export async function getEventAttendance(eventId: string) {
   const [going, interested] = await Promise.all([
     prisma.eventAttendance.count({ where: { eventId, type: "going" } }),
@@ -140,6 +237,12 @@ export async function getEventAttendance(eventId: string) {
   return { going, interested };
 }
 
+/**
+ * Get a specific user's attendance record for an event.
+ * @param userId - The user's ID.
+ * @param eventId - The event's ID.
+ * @returns The attendance record, or `null` if not attending.
+ */
 export async function getUserAttendance(userId: string, eventId: string) {
   return prisma.eventAttendance.findUnique({
     where: { userId_eventId: { userId, eventId } },

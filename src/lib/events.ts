@@ -1,6 +1,29 @@
+/**
+ * @module events
+ * Domain Event Bus — typed pub/sub for cross-feature integration.
+ *
+ * Provides a lightweight, in-process event system that decouples
+ * business logic modules. Handlers are fire-and-forget with error
+ * isolation — a failing handler never blocks the emitter.
+ *
+ * **Registered integrations (auto-wired on module load):**
+ * - `ticket.paid` → Send confirmation email + notify organizer
+ * - `ticket.created` → Check capacity (near-full warning)
+ * - `attendance.created` → Notify followers (friend going)
+ * - `event.created` → Notify category subscribers + social followers
+ * - `event.cancelled` → Email all attendees
+ *
+ * @example
+ * ```ts
+ * import { emit } from "@/lib/events";
+ * await emit("event.created", { eventId: "clx...", category: "musica" });
+ * ```
+ */
+
 // Domain Event Bus — typed pub/sub for cross-feature integration
 // Handlers are fire-and-forget with error isolation
 
+/** Map of all domain event names to their payload types. */
 type DomainEventMap = {
   "ticket.created": { ticketId: string; eventId: string; userId?: string; email: string; name: string; price: number | null; type: string };
   "ticket.paid": { ticketId: string; eventId: string; userId?: string; email: string; name: string; qrCode: string; price: number | null; type: string };
@@ -21,12 +44,25 @@ type Handler<E extends DomainEvent> = (payload: DomainEventPayload<E>) => Promis
 
 const handlers: Map<DomainEvent, Handler<DomainEvent>[]> = new Map();
 
+/**
+ * Register an event handler for a specific domain event.
+ * Multiple handlers can be registered for the same event.
+ * @param event - The domain event name to listen for.
+ * @param handler - Async or sync function to call when the event fires.
+ */
 export function on<E extends DomainEvent>(event: E, handler: Handler<E>) {
   const list = handlers.get(event) || [];
   list.push(handler as Handler<DomainEvent>);
   handlers.set(event, list);
 }
 
+/**
+ * Emit a domain event, invoking all registered handlers sequentially.
+ * Each handler is wrapped in a try/catch — failures are logged but
+ * never propagate to the caller.
+ * @param event - The domain event name to emit.
+ * @param payload - The typed payload for this event.
+ */
 export async function emit<E extends DomainEvent>(event: E, payload: DomainEventPayload<E>) {
   const list = handlers.get(event) || [];
   for (const handler of list) {
@@ -105,9 +141,34 @@ function registerIntegrations() {
     }
   });
 
-  // attendance.created → log for SSE consumers to pick up
+  // attendance.created → log for SSE consumers and notify followers
   on("attendance.created", async (payload) => {
     console.log(`[EventBus] Attendance created: user=${payload.userId} event=${payload.eventId} type=${payload.type}`);
+    try {
+      const { prisma } = await import("@/lib/db");
+      const { notifyUser } = await import("@/lib/notifications");
+
+      const attendance = await prisma.eventAttendance.findUnique({
+        where: { userId_eventId: { userId: payload.userId, eventId: payload.eventId } },
+        include: { user: { select: { name: true } }, event: { select: { id: true, title: true } } },
+      });
+      if (!attendance?.visible || payload.type !== "going") return;
+
+      const followers = await prisma.follow.findMany({
+        where: { targetType: "user", targetId: payload.userId },
+        select: { followerId: true },
+      });
+
+      for (const follower of followers) {
+        await notifyUser(follower.followerId, "friend_going", {
+          title: `${attendance.user.name || "Un amico"} sta andando a un evento`,
+          body: attendance.event.title,
+          data: { eventId: attendance.event.id, friendId: payload.userId },
+        });
+      }
+    } catch (err) {
+      console.error("[EventBus] attendance.created social error:", err);
+    }
   });
 
   // event.cancelled → email all attendees
@@ -133,7 +194,7 @@ function registerIntegrations() {
     }
   });
 
-  // event.created → log for recommendation refresh + notify interested users
+  // event.created → notify category subscribers and social graph followers
   on("event.created", async (payload) => {
     console.log(`[EventBus] New event created: ${payload.eventId} (${payload.category})`);
     try {
@@ -149,7 +210,7 @@ function registerIntegrations() {
 
       const event = await prisma.event.findUnique({
         where: { id: payload.eventId },
-        select: { title: true },
+        select: { id: true, title: true, organizerId: true, venueId: true, venue: true },
       });
 
       for (const user of users) {
@@ -157,6 +218,26 @@ function registerIntegrations() {
           title: "Nuovo evento nella tua categoria!",
           body: event?.title || "Un nuovo evento è stato pubblicato.",
           data: { eventId: payload.eventId },
+        });
+      }
+
+      if (!event) return;
+
+      const followTargets = await prisma.follow.findMany({
+        where: {
+          OR: [
+            event.organizerId ? { targetType: "organizer", targetId: event.organizerId } : undefined,
+            event.venueId ? { targetType: "venue", targetId: event.venueId } : undefined,
+          ].filter(Boolean) as Array<{ targetType: string; targetId: string }>,
+        },
+        select: { followerId: true },
+      });
+
+      for (const follower of followTargets) {
+        await notifyUser(follower.followerId, "new_event", {
+          title: "Nuovo evento dal tuo network locale",
+          body: `${event.title} · ${event.venue}`,
+          data: { eventId: event.id },
         });
       }
     } catch (err) {
