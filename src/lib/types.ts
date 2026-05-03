@@ -1,3 +1,13 @@
+/**
+ * @module types
+ * Shared TypeScript types and constants for PiazzaViva.
+ *
+ * Contains the canonical definitions for event categories, event records,
+ * category metadata (labels, colors, gradients), and Italian date formatters.
+ * These types are used across both server and client code.
+ */
+
+/** Valid event category slugs. Used throughout the platform for filtering and classification. */
 export type EventCategory =
   | "cultura"
   | "musica"
@@ -8,6 +18,7 @@ export type EventCategory =
   | "tradizione"
   | "social";
 
+/** Serialized event record used in API responses and component props. */
 export type EventRecord = {
   id: string;
   title: string;
@@ -37,6 +48,7 @@ export type EventRecord = {
   stripeSessionId?: string | null;
 };
 
+/** Input shape for creating a new event. */
 export type CreateEventInput = {
   title: string;
   description: string;
@@ -56,6 +68,10 @@ export type CreateEventInput = {
   organizerId?: string;
 };
 
+/**
+ * Category metadata including Italian labels, descriptions, Tailwind badge classes,
+ * and gradient color schemes for visual differentiation.
+ */
 export const categoryMeta: Record<
   EventCategory,
   { label: string; description: string; badge: string; gradient: string }
@@ -136,14 +152,28 @@ function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+/**
+ * Get metadata for a category slug.
+ * @param category - The category slug.
+ * @returns Object with `label`, `description`, `badge` class, and `gradient`.
+ */
 export function getCategoryMeta(category: EventCategory) {
   return categoryMeta[category];
 }
 
+/**
+ * Format a date string as a full Italian date/time (e.g., "Sabato 15 luglio, 20:00").
+ * @param date - ISO date string.
+ * @returns Capitalized Italian date string.
+ */
 export function formatEventDateTime(date: string) {
   return capitalize(dateFormatter.format(new Date(date)));
 }
 
+/**
+ * Format a date for compact event card display (e.g., "15 lug, 20:00").
+ * @param date - ISO date string.
+ */
 export function formatEventCardDate(date: string) {
   return capitalize(shortDateFormatter.format(new Date(date)).replace(".", ""));
 }
@@ -152,6 +182,12 @@ export function formatEventTime(date: string) {
   return timeFormatter.format(new Date(date));
 }
 
+/**
+ * Format a full event schedule, handling single-day and multi-day events.
+ * - Same day: "Sabato 15 luglio · 20:00-23:00"
+ * - Multi-day: "Sabato 15 luglio, 20:00 → Domenica 16 luglio, 18:00"
+ * @param event - An event record with `startDate` and optional `endDate`.
+ */
 export function formatEventSchedule(event: EventRecord) {
   const start = new Date(event.startDate);
 
@@ -180,6 +216,11 @@ export function formatEventSchedule(event: EventRecord) {
   )}`;
 }
 
+/**
+ * Format a price for display. Returns "Gratis" for free events.
+ * @param price - The price in euros, or `null` for free.
+ * @returns Formatted price string (e.g., "€ 15" or "Gratis").
+ */
 export function formatPrice(price: number | null) {
   if (price === null || price === 0) {
     return "Gratis";
