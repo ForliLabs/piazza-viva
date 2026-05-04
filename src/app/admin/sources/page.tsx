@@ -3,9 +3,16 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSourcesPage() {
-  const sources = await prisma.scrapedSource.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+  const [sources, signals] = await Promise.all([
+    prisma.scrapedSource.findMany({
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.socialSignal.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: { event: true },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -62,6 +69,34 @@ export default async function AdminSourcesPage() {
           </table>
         </div>
       )}
+
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-zinc-950">Segnali social</h2>
+        <p className="mt-1 text-sm text-zinc-600">{signals.length} segnali recenti da Telegram, Instagram e community feed</p>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-zinc-200 bg-zinc-50">
+              <th className="px-6 py-3 text-left font-semibold text-zinc-700">Piattaforma</th>
+              <th className="px-6 py-3 text-left font-semibold text-zinc-700">Segnale</th>
+              <th className="px-6 py-3 text-left font-semibold text-zinc-700">Confidence</th>
+              <th className="px-6 py-3 text-left font-semibold text-zinc-700">Stato</th>
+            </tr>
+          </thead>
+          <tbody>
+            {signals.map((signal) => (
+              <tr key={signal.id} className="border-b border-zinc-100 last:border-0">
+                <td className="px-6 py-4 font-semibold text-zinc-950">{signal.platform}</td>
+                <td className="max-w-md px-6 py-4 text-xs text-zinc-500">{signal.signalText.slice(0, 120)}</td>
+                <td className="px-6 py-4 text-xs text-zinc-500">{signal.confidence ? `${Math.round(signal.confidence * 100)}%` : "n/d"}</td>
+                <td className="px-6 py-4 text-xs text-zinc-500">{signal.status}{signal.event ? ` → ${signal.event.title}` : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
