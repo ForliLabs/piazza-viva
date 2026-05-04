@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getEventById } from "@/lib/data";
 import { getEventTicketStats } from "@/lib/tickets";
 import EventEditForm from "@/components/event-edit-form";
+import CopilotPanel from "@/components/copilot-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,7 @@ export default async function DashboardEventPage({ params }: EventEditPageProps)
         </div>
       </div>
 
+      <CopilotPanel eventId={id} />
       <EventEditForm event={event} />
     </div>
   );
