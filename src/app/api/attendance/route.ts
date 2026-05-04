@@ -7,12 +7,20 @@ export async function POST(request: Request) {
       return Response.json({ error: "Devi effettuare il login." }, { status: 401 });
     }
 
-    const body = (await request.json()) as { eventId: string; type: "going" | "interested" };
+    const body = (await request.json()) as {
+      eventId: string;
+      type: "going" | "interested";
+      visible?: boolean;
+      groupSize?: number;
+    };
     if (!body.eventId || !body.type) {
       return Response.json({ error: "Dati mancanti." }, { status: 400 });
     }
 
-    const result = await toggleAttendance(user.id, body.eventId, body.type);
+    const result = await toggleAttendance(user.id, body.eventId, body.type, {
+      visible: body.visible,
+      groupSize: body.groupSize,
+    });
     const counts = await getEventAttendance(body.eventId);
 
     // Emit domain event

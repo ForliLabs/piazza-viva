@@ -10,7 +10,10 @@ import LiveEventStatus from "@/components/live-event-status";
 import CommentThread from "@/components/comment-thread";
 import WhosGoing from "@/components/whos-going";
 import AddToCalendar from "@/components/add-to-calendar";
+import FollowButton from "@/components/follow-button";
 import { EventJsonLd, BreadcrumbJsonLd } from "@/components/json-ld";
+import { getCurrentUser } from "@/lib/auth";
+import { isFollowing } from "@/lib/social";
 import {
   formatEventSchedule,
   formatPrice,
@@ -19,7 +22,6 @@ import {
   getRelatedEvents,
   getSeriesEvents,
 } from "@/lib/data";
-
 type EventDetailPageProps = {
   params: Promise<{ id: string }>;
 };
@@ -62,6 +64,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   const relatedEvents = await getRelatedEvents(event.id, event.category, 3);
   const category = getCategoryMeta(event.category);
   const seriesEvents = event.seriesId ? await getSeriesEvents(event.seriesId) : [];
+  const user = await getCurrentUser();
+  const organizerFollowing = user && event.organizerId
+    ? await isFollowing(user.id, "organizer", event.organizerId)
+    : false;
+  const isPastEvent = new Date(event.startDate) < new Date();
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
@@ -133,12 +140,19 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               <p className="text-base leading-8 text-zinc-600">{event.description}</p>
             </div>
             <div className="rounded-[28px] border border-zinc-200 bg-[#fff8ef] p-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
-                Organizzazione
-              </p>
-              <h3 className="mt-3 text-xl font-semibold text-zinc-950">
-                {event.organizer}
-              </h3>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
+                    Organizzazione
+                  </p>
+                  <h3 className="mt-3 text-xl font-semibold text-zinc-950">
+                    {event.organizer}
+                  </h3>
+                </div>
+                {event.organizerId && (
+                  <FollowButton targetType="organizer" targetId={event.organizerId} initialFollowing={organizerFollowing} compact />
+                )}
+              </div>
               <p className="mt-3 text-sm leading-6 text-zinc-600">
                 {event.organizerInfo}
               </p>
@@ -173,6 +187,18 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} />
             <WhosGoing eventId={event.id} />
             <CommentThread eventId={event.id} />
+            <div className="rounded-[28px] border border-zinc-200 bg-zinc-50 p-6">
+              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">City cultural memory</p>
+              <h3 className="mt-3 text-xl font-semibold text-zinc-950">Archivio narrativo dell&apos;evento</h3>
+              <p className="mt-2 text-sm leading-6 text-zinc-600">
+                {isPastEvent
+                  ? "L'evento è già entrato nell'archivio: rileggi highlights, momenti chiave e memoria condivisa."
+                  : "La memory card si aggiornerà con foto, commenti e check-in non appena l'evento sarà concluso."}
+              </p>
+              <Link href={`/events/${event.id}/memory`} className="mt-4 inline-flex rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800">
+                Apri memory card
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -223,6 +249,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               </Link>
               <Link href="/calendar" className="rounded-full border border-zinc-200 px-4 py-3 hover:bg-zinc-50">
                 Apri il calendario del mese
+              </Link>
+              <Link href="/feed" className="rounded-full border border-zinc-200 px-4 py-3 hover:bg-zinc-50">
+                Apri il feed locale
               </Link>
             </div>
           </div>

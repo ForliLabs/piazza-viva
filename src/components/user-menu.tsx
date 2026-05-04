@@ -59,6 +59,20 @@ export default function UserMenu({ user }: UserMenuProps) {
             >
               Profilo
             </Link>
+            <Link
+              href="/feed"
+              onClick={() => setOpen(false)}
+              className="block rounded-xl px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+            >
+              Feed locale
+            </Link>
+            <Link
+              href="/demand"
+              onClick={() => setOpen(false)}
+              className="block rounded-xl px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+            >
+              Demand board
+            </Link>
             {(user.role === "organizer" || user.role === "admin") && (
               <Link
                 href="/dashboard"
