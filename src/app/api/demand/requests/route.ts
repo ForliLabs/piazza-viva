@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       category?: string;
       title?: string;
       description?: string;
+      pledgeTarget?: number;
     };
 
     if (body.action === "upvote" && body.requestId) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       category: body.category,
       title: body.title,
       description: body.description,
+      pledgeTarget: body.pledgeTarget,
     });
 
     return Response.json({ request: eventRequest }, { status: 201 });
