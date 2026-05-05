@@ -1,5 +1,12 @@
 import { getCurrentUser } from "@/lib/auth";
-import { createTicket, getTicketByQR, checkInTicket, cancelTicket, getUserTickets } from "@/lib/tickets";
+import { emit } from "@/lib/events";
+import {
+  cancelTicket,
+  checkInTicket,
+  createTicket,
+  getTicketByQR,
+  getUserTickets,
+} from "@/lib/tickets";
 
 export async function POST(request: Request) {
   try {
@@ -26,6 +33,26 @@ export async function POST(request: Request) {
         name: body.name,
         email: body.email,
         type: body.type,
+      });
+
+      await emit("ticket.created", {
+        ticketId: ticket.id,
+        eventId: ticket.eventId,
+        userId: ticket.userId || undefined,
+        email: ticket.email,
+        name: ticket.name,
+        price: ticket.price,
+        type: ticket.type,
+      });
+      await emit("ticket.paid", {
+        ticketId: ticket.id,
+        eventId: ticket.eventId,
+        userId: ticket.userId || undefined,
+        email: ticket.email,
+        name: ticket.name,
+        qrCode: ticket.qrCode,
+        price: ticket.price,
+        type: ticket.type,
       });
 
       return Response.json({ ticket }, { status: 201 });
