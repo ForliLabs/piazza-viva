@@ -1,39 +1,73 @@
-import { loginUser, registerUser, logout, getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, loginUser, logout, registerUser } from "@/lib/auth";
+import {
+  checkBruteForce,
+  checkRateLimit,
+  getClientIP,
+  RATE_LIMITS,
+  rateLimitResponse,
+  recordFailedLogin,
+  recordSuccessfulLogin,
+} from "@/lib/security";
 
 export async function POST(request: Request) {
-  try {
-    const body = (await request.json()) as {
-      action: "login" | "register" | "logout";
-      email?: string;
-      password?: string;
-      name?: string;
-    };
+  const body = (await request.json()) as {
+    action: "login" | "register" | "logout";
+    email?: string;
+    password?: string;
+    name?: string;
+  };
 
+  try {
     if (body.action === "logout") {
       await logout();
       return Response.json({ ok: true });
     }
 
+    const clientIp = getClientIP(request);
+    const rateLimit = checkRateLimit(`auth:${clientIp}`, RATE_LIMITS.auth);
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit);
+    }
+
+    const normalizedEmail = body.email?.trim().toLowerCase();
+
     if (body.action === "register") {
-      if (!body.email || !body.password || !body.name) {
-        return Response.json(
-          { error: "Compila tutti i campi." },
-          { status: 400 },
-        );
+      if (!normalizedEmail || !body.password || !body.name) {
+        return Response.json({ error: "Compila tutti i campi." }, { status: 400 });
       }
-      const user = await registerUser(body.email, body.password, body.name);
-      return Response.json({ user: { id: user.id, email: user.email, name: user.name } }, { status: 201 });
+
+      const user = await registerUser(normalizedEmail, body.password, body.name.trim());
+      return Response.json(
+        { user: { id: user.id, email: user.email, name: user.name } },
+        { status: 201 },
+      );
     }
 
     if (body.action === "login") {
-      if (!body.email || !body.password) {
+      if (!normalizedEmail || !body.password) {
+        return Response.json({ error: "Inserisci email e password." }, { status: 400 });
+      }
+
+      const bruteForce = checkBruteForce(normalizedEmail);
+      if (!bruteForce.allowed) {
         return Response.json(
-          { error: "Inserisci email e password." },
-          { status: 400 },
+          {
+            error: `Troppi tentativi di accesso. Riprova tra ${Math.ceil(
+              (bruteForce.retryAfterMs || 0) / 1000,
+            )} secondi.`,
+          },
+          { status: 429 },
         );
       }
-      const user = await loginUser(body.email, body.password);
-      return Response.json({ user: { id: user.id, email: user.email, name: user.name } });
+
+      try {
+        const user = await loginUser(normalizedEmail, body.password);
+        recordSuccessfulLogin(normalizedEmail);
+        return Response.json({ user: { id: user.id, email: user.email, name: user.name } });
+      } catch (error) {
+        recordFailedLogin(normalizedEmail);
+        throw error;
+      }
     }
 
     return Response.json({ error: "Azione non valida." }, { status: 400 });
