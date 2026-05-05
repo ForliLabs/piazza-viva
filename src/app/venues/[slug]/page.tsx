@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getVenueBySlug, getVenueEventHistory } from "@/lib/venues";
+import FollowButton from "@/components/follow-button";
+import { getCurrentUser } from "@/lib/auth";
+import { isFollowing } from "@/lib/social";
+import { computeVenueVibes, getVenueBySlug, getVenueEventHistory } from "@/lib/venues";
 import EventCard from "@/components/event-card";
 import type { EventRecord, EventCategory } from "@/lib/types";
 
@@ -28,6 +31,9 @@ export default async function VenuePage({ params }: VenuePageProps) {
 
   if (!venue) notFound();
 
+  const user = await getCurrentUser();
+  const hydratedVenue = venue.vibes ? venue : await computeVenueVibes(venue.id);
+  const following = user ? await isFollowing(user.id, "venue", venue.id) : false;
   const history = await getVenueEventHistory(venue.id);
 
   function toRecord(e: (typeof history.upcoming)[0]): EventRecord {
@@ -42,7 +48,9 @@ export default async function VenuePage({ params }: VenuePageProps) {
     };
   }
 
-  const accessibilityInfo = venue.accessibility ? JSON.parse(venue.accessibility) as Record<string, boolean> : null;
+  const accessibilityInfo = hydratedVenue.accessibility ? JSON.parse(hydratedVenue.accessibility) as Record<string, boolean> : null;
+  const vibeTags = hydratedVenue.vibes ? JSON.parse(hydratedVenue.vibes) as string[] : [];
+  const availability = hydratedVenue.availability ? JSON.parse(hydratedVenue.availability) as Record<string, string[]> : null;
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
@@ -67,9 +75,14 @@ export default async function VenuePage({ params }: VenuePageProps) {
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">Luogo</p>
             <h1 className="text-4xl font-semibold tracking-tight text-zinc-950">{venue.name}</h1>
             <p className="text-base text-zinc-600">{venue.address}, {venue.city}</p>
-            {venue.description && (
-              <p className="max-w-2xl text-base leading-7 text-zinc-600">{venue.description}</p>
+            {hydratedVenue.description && (
+              <p className="max-w-2xl text-base leading-7 text-zinc-600">{hydratedVenue.description}</p>
             )}
+            <div className="flex flex-wrap gap-2">
+              {vibeTags.map((tag) => (
+                <span key={tag} className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">{tag}</span>
+              ))}
+            </div>
             {venue.claimedBy && venue.claimStatus === "approved" && (
               <p className="text-sm text-zinc-500">
                 Gestito da{" "}
@@ -79,7 +92,7 @@ export default async function VenuePage({ params }: VenuePageProps) {
               </p>
             )}
           </div>
-          <div className="flex gap-6">
+          <div className="flex items-start gap-6">
             <div className="text-center">
               <p className="text-3xl font-bold text-zinc-950">{history.total}</p>
               <p className="text-sm text-zinc-500">Eventi totali</p>
@@ -90,6 +103,12 @@ export default async function VenuePage({ params }: VenuePageProps) {
                 <p className="text-sm text-zinc-500">Capienza</p>
               </div>
             )}
+            <div className="space-y-2 rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-600">
+              <p>Conversione media: <strong className="text-zinc-950">{hydratedVenue.avgConversionRate ? `${hydratedVenue.avgConversionRate}%` : "n/d"}</strong></p>
+              <p>Ticket medio: <strong className="text-zinc-950">{hydratedVenue.avgTicketPrice ? `€${hydratedVenue.avgTicketPrice.toFixed(2)}` : "n/d"}</strong></p>
+              <p>Success rate: <strong className="text-zinc-950">{hydratedVenue.successRate ? `${hydratedVenue.successRate}%` : "n/d"}</strong></p>
+              <FollowButton targetType="venue" targetId={hydratedVenue.id} initialFollowing={following} compact />
+            </div>
           </div>
         </div>
 
@@ -105,11 +124,21 @@ export default async function VenuePage({ params }: VenuePageProps) {
           </div>
         )}
 
-        <div className="mt-6 rounded-2xl bg-zinc-50 p-5">
-          <p className="text-xs uppercase tracking-widest text-zinc-500">Coordinate</p>
-          <p className="mt-1 text-sm text-zinc-600">
-            {venue.latitude.toFixed(4)}, {venue.longitude.toFixed(4)}
-          </p>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl bg-zinc-50 p-5">
+            <p className="text-xs uppercase tracking-widest text-zinc-500">Coordinate</p>
+            <p className="mt-1 text-sm text-zinc-600">
+              {hydratedVenue.latitude.toFixed(4)}, {hydratedVenue.longitude.toFixed(4)}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-zinc-50 p-5">
+            <p className="text-xs uppercase tracking-widest text-zinc-500">Disponibilità dichiarata</p>
+            <p className="mt-1 text-sm text-zinc-600">
+              {availability
+                ? Object.entries(availability).slice(0, 2).map(([day, slots]) => `${day}: ${slots.join(", ")}`).join(" · ")
+                : "Il venue owner può pubblicare finestre orarie tramite API."}
+            </p>
+          </div>
         </div>
       </section>
 
