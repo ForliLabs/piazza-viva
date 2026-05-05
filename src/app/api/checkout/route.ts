@@ -1,6 +1,8 @@
 import { getCurrentUser } from "@/lib/auth";
-import { createTicket } from "@/lib/tickets";
+import { prisma } from "@/lib/db";
+import { emit } from "@/lib/events";
 import { createCheckoutSession, isStripeConfigured } from "@/lib/stripe";
+import { createTicket } from "@/lib/tickets";
 
 export async function POST(request: Request) {
   try {
@@ -17,9 +19,15 @@ export async function POST(request: Request) {
       return Response.json({ error: "Dati mancanti." }, { status: 400 });
     }
 
-    const user = await getCurrentUser();
+    const stripeEnabled = await isStripeConfigured();
+    if (body.price > 0 && !stripeEnabled) {
+      return Response.json(
+        { error: "I pagamenti online non sono disponibili al momento per gli eventi a pagamento." },
+        { status: 503 },
+      );
+    }
 
-    // Create ticket in pending state
+    const user = await getCurrentUser();
     const ticket = await createTicket({
       eventId: body.eventId,
       userId: user?.id,
@@ -29,26 +37,50 @@ export async function POST(request: Request) {
       price: body.price,
     });
 
-    const stripeEnabled = await isStripeConfigured();
+    await emit("ticket.created", {
+      ticketId: ticket.id,
+      eventId: ticket.eventId,
+      userId: ticket.userId || undefined,
+      email: ticket.email,
+      name: ticket.name,
+      price: ticket.price,
+      type: ticket.type,
+    });
 
-    if (body.price > 0 && stripeEnabled) {
+    if (body.price > 0) {
       const origin = request.headers.get("origin") || "http://localhost:3000";
-      const { url } = await createCheckoutSession({
-        eventId: body.eventId,
-        eventTitle: body.eventTitle,
-        ticketId: ticket.id,
-        price: body.price,
-        customerEmail: body.email,
-        customerName: body.name,
-        ticketType: body.type || "general",
-        successUrl: `${origin}/events/${body.eventId}?payment=success&ticket=${ticket.id}`,
-        cancelUrl: `${origin}/events/${body.eventId}?payment=cancelled`,
-      });
 
-      return Response.json({ checkoutUrl: url, ticketId: ticket.id });
+      try {
+        const { url } = await createCheckoutSession({
+          eventId: body.eventId,
+          eventTitle: body.eventTitle,
+          ticketId: ticket.id,
+          price: body.price,
+          customerEmail: body.email,
+          customerName: body.name,
+          ticketType: body.type || "general",
+          successUrl: `${origin}/events/${body.eventId}?payment=success&ticket=${ticket.id}`,
+          cancelUrl: `${origin}/events/${body.eventId}?payment=cancelled`,
+        });
+
+        return Response.json({ checkoutUrl: url, ticketId: ticket.id });
+      } catch (error) {
+        await prisma.ticket.update({ where: { id: ticket.id }, data: { status: "cancelled" } });
+        throw error;
+      }
     }
 
-    // Free event — ticket is immediately active
+    await emit("ticket.paid", {
+      ticketId: ticket.id,
+      eventId: ticket.eventId,
+      userId: ticket.userId || undefined,
+      email: ticket.email,
+      name: ticket.name,
+      qrCode: ticket.qrCode,
+      price: ticket.price,
+      type: ticket.type,
+    });
+
     return Response.json({ ticket, ticketId: ticket.id });
   } catch (error) {
     return Response.json(
