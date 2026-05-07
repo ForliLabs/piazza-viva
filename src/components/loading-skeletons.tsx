@@ -1,16 +1,21 @@
-// Loading skeletons for all major data-fetching views
+function SkeletonBlock({ className }: { className: string }) {
+  return <div className={`animate-pulse rounded-2xl bg-zinc-100 ${className}`} />;
+}
 
 export function EventCardSkeleton() {
   return (
-    <div className="animate-pulse rounded-2xl border border-zinc-200 bg-white p-5">
-      <div className="h-40 rounded-xl bg-zinc-100" />
-      <div className="mt-4 space-y-3">
-        <div className="h-4 w-3/4 rounded bg-zinc-100" />
-        <div className="h-3 w-1/2 rounded bg-zinc-100" />
+    <div className="overflow-hidden rounded-[28px] border border-zinc-200 bg-white p-5 shadow-sm">
+      <SkeletonBlock className="h-40 w-full rounded-[24px]" />
+      <div className="mt-5 space-y-3">
         <div className="flex gap-2">
-          <div className="h-6 w-16 rounded-full bg-zinc-100" />
-          <div className="h-6 w-20 rounded-full bg-zinc-100" />
+          <SkeletonBlock className="h-6 w-24 rounded-full" />
+          <SkeletonBlock className="h-6 w-20 rounded-full" />
         </div>
+        <SkeletonBlock className="h-7 w-4/5" />
+        <SkeletonBlock className="h-4 w-2/3" />
+        <SkeletonBlock className="h-4 w-1/2" />
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-5/6" />
       </div>
     </div>
   );
@@ -18,9 +23,9 @@ export function EventCardSkeleton() {
 
 export function EventListSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: count }, (_, i) => (
-        <EventCardSkeleton key={i} />
+    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      {Array.from({ length: count }, (_, index) => (
+        <EventCardSkeleton key={index} />
       ))}
     </div>
   );
@@ -28,20 +33,26 @@ export function EventListSkeleton({ count = 6 }: { count?: number }) {
 
 export function EventDetailSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl animate-pulse space-y-8 px-6 py-10">
-      <div className="h-64 rounded-2xl bg-zinc-100" />
-      <div className="space-y-4">
-        <div className="h-8 w-2/3 rounded bg-zinc-100" />
-        <div className="h-4 w-1/3 rounded bg-zinc-100" />
-        <div className="space-y-2">
-          <div className="h-3 w-full rounded bg-zinc-100" />
-          <div className="h-3 w-5/6 rounded bg-zinc-100" />
-          <div className="h-3 w-4/6 rounded bg-zinc-100" />
+    <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-[1.2fr_0.8fr] lg:px-8 lg:py-14">
+      <div className="space-y-6 rounded-[36px] border border-zinc-200 bg-white p-8 shadow-sm">
+        <div className="flex gap-2">
+          <SkeletonBlock className="h-8 w-24 rounded-full" />
+          <SkeletonBlock className="h-8 w-20 rounded-full" />
         </div>
+        <SkeletonBlock className="h-12 w-4/5" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SkeletonBlock className="h-28 w-full rounded-[24px]" />
+          <SkeletonBlock className="h-28 w-full rounded-[24px]" />
+        </div>
+        <SkeletonBlock className="h-16 w-full rounded-[24px]" />
+        <SkeletonBlock className="h-16 w-full rounded-[24px]" />
+        <SkeletonBlock className="h-48 w-full rounded-[28px]" />
+        <SkeletonBlock className="h-56 w-full rounded-[28px]" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="h-24 rounded-xl bg-zinc-100" />
-        <div className="h-24 rounded-xl bg-zinc-100" />
+      <div className="space-y-6">
+        <SkeletonBlock className="h-64 w-full rounded-[36px]" />
+        <SkeletonBlock className="h-72 w-full rounded-[36px]" />
+        <SkeletonBlock className="h-48 w-full rounded-[36px]" />
       </div>
     </div>
   );
@@ -49,55 +60,109 @@ export function EventDetailSkeleton() {
 
 export function DashboardSkeleton() {
   return (
-    <div className="animate-pulse space-y-8">
+    <div className="space-y-8">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-24 rounded-2xl bg-zinc-100" />
+        {Array.from({ length: 4 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-28 w-full rounded-[24px]" />
         ))}
       </div>
       <div className="space-y-4">
-        {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="h-16 rounded-xl bg-zinc-100" />
+        {Array.from({ length: 4 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-24 w-full rounded-[24px]" />
         ))}
       </div>
+    </div>
+  );
+}
+
+export function DashboardPageSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-44 w-full rounded-[36px]" />
+      <DashboardSkeleton />
     </div>
   );
 }
 
 export function MapSkeleton() {
+  return <SkeletonBlock className="h-[60vh] w-full rounded-[32px]" />;
+}
+
+export function EventsPageSkeleton() {
   return (
-    <div className="animate-pulse">
-      <div className="h-[60vh] w-full rounded-2xl bg-zinc-100" />
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-52 w-full rounded-[36px]" />
+      <SkeletonBlock className="h-44 w-full rounded-[32px]" />
+      <EventListSkeleton count={6} />
     </div>
   );
 }
 
-export function TableSkeleton({ rows = 5 }: { rows?: number }) {
+export function MapPageSkeleton() {
   return (
-    <div className="animate-pulse space-y-3">
-      <div className="h-10 rounded bg-zinc-100" />
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-12 rounded bg-zinc-50" />
-      ))}
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-40 w-full rounded-[36px]" />
+      <MapSkeleton />
+    </div>
+  );
+}
+
+export function FeedPageSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-40 w-full rounded-[36px]" />
+      <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="space-y-4">
+          {Array.from({ length: 3 }, (_, index) => (
+            <SkeletonBlock key={index} className="h-40 w-full rounded-[28px]" />
+          ))}
+        </div>
+        <div className="space-y-6">
+          {Array.from({ length: 3 }, (_, index) => (
+            <SkeletonBlock key={index} className="h-52 w-full rounded-[28px]" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DemandPageSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-40 w-full rounded-[36px]" />
+      <SkeletonBlock className="h-72 w-full rounded-[28px]" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-72 w-full rounded-[28px]" />
+        ))}
+      </div>
     </div>
   );
 }
 
 export function ProfileSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl animate-pulse space-y-6 px-6 py-10">
+    <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <div className="h-16 w-16 rounded-full bg-zinc-100" />
+        <SkeletonBlock className="h-16 w-16 rounded-full" />
         <div className="space-y-2">
-          <div className="h-5 w-32 rounded bg-zinc-100" />
-          <div className="h-3 w-48 rounded bg-zinc-100" />
+          <SkeletonBlock className="h-5 w-40" />
+          <SkeletonBlock className="h-4 w-56" />
         </div>
       </div>
-      <div className="space-y-4">
-        <div className="h-10 rounded-xl bg-zinc-100" />
-        <div className="h-10 rounded-xl bg-zinc-100" />
-        <div className="h-20 rounded-xl bg-zinc-100" />
-      </div>
+      <SkeletonBlock className="h-32 w-full rounded-[28px]" />
+      <SkeletonBlock className="h-80 w-full rounded-[32px]" />
+    </div>
+  );
+}
+
+export function ProfilePageSkeleton() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-40 w-full rounded-[36px]" />
+      <ProfileSkeleton />
+      <SkeletonBlock className="h-56 w-full rounded-[32px]" />
     </div>
   );
 }
