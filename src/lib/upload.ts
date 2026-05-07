@@ -59,17 +59,15 @@ async function uploadToCloudinary(file: File, cloudName: string): Promise<Upload
 }
 
 async function uploadLocalFallback(file: File): Promise<UploadResult> {
-  // For development: generate a placeholder URL with event image hash
-  const buffer = await file.arrayBuffer();
-  const hashArray = new Uint8Array(buffer.slice(0, 100));
-  const hash = Array.from(hashArray).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
-  const url = `/api/upload/placeholder?h=${hash}&name=${encodeURIComponent(file.name)}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const mimeType = file.type || "image/png";
+  const dataUrl = `data:${mimeType};base64,${buffer.toString("base64")}`;
 
   return {
-    url,
-    heroUrl: url,
-    cardUrl: url,
-    thumbUrl: url,
+    url: dataUrl,
+    heroUrl: dataUrl,
+    cardUrl: dataUrl,
+    thumbUrl: dataUrl,
   };
 }
 
