@@ -358,7 +358,15 @@ function slugify(value: string) {
     .slice(0, 50);
 }
 
+function shouldSeedDemoEvents() {
+  return process.env.ALLOW_DEMO_SEED === "true" || process.env.NODE_ENV !== "production";
+}
+
 async function ensureSeeded() {
+  if (!shouldSeedDemoEvents()) {
+    return;
+  }
+
   const count = await prisma.event.count();
   if (count === 0) {
     await prisma.event.createMany({
