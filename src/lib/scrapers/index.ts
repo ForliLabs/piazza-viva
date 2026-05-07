@@ -104,8 +104,11 @@ export async function ingestScrapedEvents(events: ScrapedEvent[]) {
       });
 
       results.ingested++;
-    } catch {
+    } catch (error) {
       results.errors++;
+      console.error(
+        `[Scraper] Failed to ingest "${event.title}" from ${event.sourceName}: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
     }
   }
 
@@ -126,11 +129,17 @@ export class RSSAdapter implements SourceAdapter {
   async scrape(): Promise<ScrapedEvent[]> {
     try {
       const response = await fetch(this.url, { signal: AbortSignal.timeout(10000) });
-      if (!response.ok) return [];
+      if (!response.ok) {
+        console.warn(`[Scraper] RSS source ${this.name} responded with ${response.status}`);
+        return [];
+      }
 
       const text = await response.text();
       return this.parseRSS(text);
-    } catch {
+    } catch (error) {
+      console.error(
+        `[Scraper] RSS source ${this.name} failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
       return [];
     }
   }
@@ -264,8 +273,17 @@ export async function runAllScrapers() {
         where: { id: source.id },
         data: { lastScraped: new Date() },
       });
-    } catch {
+    } catch (error) {
       allResults.totalErrors++;
+      allResults.sourceResults.push({
+        name: source.name,
+        ingested: 0,
+        duplicates: 0,
+        errors: 1,
+      });
+      console.error(
+        `[Scraper] Source ${source.name} failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
     }
   }
 

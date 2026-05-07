@@ -103,10 +103,14 @@ async function executeJob(type: JobType, payload: Record<string, unknown>) {
     case "recommendation_refresh":
       await executeRecommendationRefresh();
       break;
-    case "scraper_run":
-      // Placeholder: scraper execution would go here
-      console.log("[Job] Scraper run completed (stub)");
+    case "scraper_run": {
+      const { runAllScrapers } = await import("@/lib/scrapers");
+      const results = await runAllScrapers();
+      console.log(
+        `[Job] Scraper run completed: ${results.totalIngested} ingested, ${results.totalDuplicates} duplicates, ${results.totalErrors} errors across ${results.sources} sources`,
+      );
       break;
+    }
     case "stripe_reconciliation":
       await executeStripeReconciliation();
       break;
