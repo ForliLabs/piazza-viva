@@ -81,6 +81,7 @@ function registerIntegrations() {
   on("ticket.paid", async (payload) => {
     try {
       const { sendTicketConfirmation, sendOrganizerNotification } = await import("@/lib/email");
+      const { notifyUser } = await import("@/lib/notifications");
       const { prisma } = await import("@/lib/db");
 
       const event = await prisma.event.findUnique({
@@ -91,7 +92,7 @@ function registerIntegrations() {
 
       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it";
 
-      await sendTicketConfirmation({
+      const confirmationSent = await sendTicketConfirmation({
         to: payload.email,
         name: payload.name,
         eventTitle: event.title,
@@ -105,9 +106,17 @@ function registerIntegrations() {
         eventUrl: `${baseUrl}/events/${event.id}`,
       });
 
+      if (!confirmationSent && payload.userId) {
+        await notifyUser(payload.userId, "ticket_confirmed", {
+          title: `Biglietto confermato per ${event.title}`,
+          body: `Il tuo biglietto è pronto. Trovi tutti i dettagli nella pagina dell'evento.`,
+          data: { eventId: event.id, ticketId: payload.ticketId },
+        });
+      }
+
       // Notify organizer if linked
       if (event.organizerUser?.email) {
-        await sendOrganizerNotification({
+        const organizerNotified = await sendOrganizerNotification({
           to: event.organizerUser.email,
           organizerName: event.organizerUser.name || event.organizer,
           eventTitle: event.title,
@@ -115,6 +124,14 @@ function registerIntegrations() {
           ticketType: payload.type,
           ticketPrice: payload.price,
         });
+
+        if (!organizerNotified && event.organizerId) {
+          await notifyUser(event.organizerId, "organizer_update", {
+            title: `Nuovo biglietto per ${event.title}`,
+            body: `${payload.name} ha completato l'acquisto di un biglietto ${payload.type}.`,
+            data: { eventId: event.id, ticketId: payload.ticketId },
+          });
+        }
       }
     } catch (err) {
       console.error("[EventBus] ticket.paid handler error:", err);
@@ -177,17 +194,27 @@ function registerIntegrations() {
       const { sendEmail } = await import("@/lib/email");
       const { prisma } = await import("@/lib/db");
 
+      const { notifyUser } = await import("@/lib/notifications");
+
       const attendees = await prisma.eventAttendance.findMany({
         where: { eventId: payload.eventId },
-        include: { user: { select: { email: true, name: true } } },
+        include: { user: { select: { id: true, email: true, name: true } } },
       });
 
       for (const att of attendees) {
-        await sendEmail({
+        const delivered = await sendEmail({
           to: att.user.email,
           subject: `⚠️ Evento cancellato: ${payload.title}`,
           html: `<p>Ciao ${att.user.name || ""},</p><p>L'evento <strong>${payload.title}</strong> è stato cancellato. Ci scusiamo per il disagio.</p><p>— PiazzaViva</p>`,
         });
+
+        if (!delivered) {
+          await notifyUser(att.user.id, "event_cancelled", {
+            title: `Evento cancellato: ${payload.title}`,
+            body: "Abbiamo aggiornato lo stato dell'evento. Controlla l'app per i dettagli.",
+            data: { eventId: payload.eventId },
+          });
+        }
       }
     } catch (err) {
       console.error("[EventBus] event.cancelled handler error:", err);
