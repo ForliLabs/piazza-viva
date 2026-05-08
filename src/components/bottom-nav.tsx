@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import CitySelector from "@/components/city-selector";
 import { cn } from "@/lib/utils";
 
-const tabs = [
+type BottomNavProps = {
+  isAuthenticated: boolean;
+  userRole?: string | null;
+};
+
+const primaryTabs = [
   {
     href: "/",
     label: "Home",
@@ -41,51 +48,156 @@ const tabs = [
       </svg>
     ),
   },
-  {
-    href: "/profile",
-    label: "Profilo",
-    icon: (
-      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-      </svg>
-    ),
-  },
-];
+] as const;
 
-export default function BottomNav() {
+function isActivePath(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export default function BottomNav({ isAuthenticated, userRole }: BottomNavProps) {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
 
-  // Hide on dashboard/admin pages
+  const moreLinks = useMemo(() => {
+    const links = [
+      { href: "/feed", label: "Feed locale" },
+      { href: "/demand", label: "Demand board" },
+      { href: "/venues", label: "Venue" },
+      { href: "/calendar", label: "Calendario" },
+      { href: isAuthenticated ? "/profile" : "/auth/login", label: isAuthenticated ? "Profilo" : "Accedi" },
+    ];
+
+    if (userRole === "organizer" || userRole === "admin") {
+      links.push({ href: "/dashboard", label: "Dashboard" });
+    }
+
+    if (userRole === "admin") {
+      links.push({ href: "/admin", label: "Admin" });
+    }
+
+    return links;
+  }, [isAuthenticated, userRole]);
+
+  const moreActive = moreLinks.some((link) => isActivePath(pathname, link.href));
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [open]);
+
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/admin")) {
     return null;
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-200 bg-white/95 backdrop-blur-md md:hidden safe-area-bottom">
-      <div className="flex items-center justify-around px-2 pb-[env(safe-area-inset-bottom)] pt-1">
-        {tabs.map((tab) => {
-          const isActive =
-            tab.href === "/"
-              ? pathname === "/"
-              : pathname === tab.href || pathname.startsWith(tab.href + "/");
+    <>
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-200 bg-white/95 backdrop-blur-md md:hidden"
+        aria-label="Navigazione mobile"
+      >
+        <div className="grid grid-cols-5 items-center gap-1 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5">
+          {primaryTabs.map((tab) => {
+            const active = isActivePath(pathname, tab.href);
 
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={cn(
-                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors",
-                isActive
-                  ? "text-rose-700"
-                  : "text-zinc-400 hover:text-zinc-600"
-              )}
-            >
-              <span className={cn(isActive && "scale-110 transition-transform")}>{tab.icon}</span>
-              <span>{tab.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={cn(
+                  "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] font-semibold transition-colors",
+                  active ? "bg-rose-50 text-rose-700" : "text-zinc-500 hover:text-zinc-800",
+                )}
+                aria-current={active ? "page" : undefined}
+              >
+                <span className={cn("transition-transform", active && "scale-110")}>{tab.icon}</span>
+                <span>{tab.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setOpen((current) => !current)}
+            className={cn(
+              "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] font-semibold transition-colors",
+              open || moreActive ? "bg-rose-50 text-rose-700" : "text-zinc-500 hover:text-zinc-800",
+            )}
+            aria-expanded={open}
+            aria-controls="mobile-more-menu"
+          >
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            </svg>
+            <span>Altro</span>
+          </button>
+        </div>
+      </nav>
+
+      {open ? (
+        <>
+          <button
+            type="button"
+            className="fixed inset-0 z-50 bg-zinc-950/40 md:hidden"
+            onClick={() => setOpen(false)}
+            aria-label="Chiudi menu mobile"
+          />
+          <div className="fixed inset-x-0 bottom-0 z-[60] rounded-t-[32px] border border-zinc-200 bg-white p-6 shadow-2xl md:hidden" role="dialog" aria-modal="true" id="mobile-more-menu" aria-label="Altre destinazioni">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">Navigazione completa</p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950">Tutto quello che ti serve</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full border border-zinc-200 p-2 text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-800"
+                aria-label="Chiudi"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-5 rounded-[24px] bg-zinc-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">Città</p>
+              <div className="mt-3">
+                <CitySelector />
+              </div>
+            </div>
+            <div className="mt-5 grid gap-2">
+              {moreLinks.map((link) => {
+                const active = isActivePath(pathname, link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={cn(
+                      "rounded-[20px] border px-4 py-3 text-sm font-semibold transition",
+                      active
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50",
+                    )}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      ) : null}
+    </>
   );
 }
