@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { getCategoryMeta, formatEventCardDate, type EventRecord } from "@/lib/types";
+
+function buildOptionId(listboxId: string, eventId: string) {
+  return `${listboxId}-option-${eventId}`;
+}
 
 export default function SearchBar() {
   const [query, setQuery] = useState("");
@@ -11,132 +15,264 @@ export default function SearchBar() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const listboxId = useId();
+  const statusId = `${listboxId}-status`;
+  const inputId = `${listboxId}-input`;
 
-  const search = useCallback(async (q: string) => {
-    if (!q.trim()) {
+  const search = useCallback(async (nextQuery: string) => {
+    if (!nextQuery.trim()) {
       setResults([]);
+      setLoading(false);
+      setErrorMessage(null);
       return;
     }
+
     setLoading(true);
+    setErrorMessage(null);
+
     try {
-      const res = await fetch(`/api/events/search?q=${encodeURIComponent(q)}`);
-      const data = (await res.json()) as { events: EventRecord[] };
+      const response = await fetch(`/api/events/search?q=${encodeURIComponent(nextQuery)}`);
+      if (!response.ok) {
+        throw new Error("La ricerca non è disponibile al momento.");
+      }
+      const data = (await response.json()) as { events: EventRecord[] };
       setResults(data.events.slice(0, 6));
-    } catch {
+    } catch (error) {
       setResults([]);
+      setErrorMessage(
+        error instanceof Error ? error.message : "La ricerca non è disponibile al momento.",
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => search(query), 300);
-    return () => clearTimeout(timer);
+    const timer = window.setTimeout(() => {
+      void search(query);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [query, search]);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     }
+
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSelectedIndex((prev) => Math.min(prev + 1, results.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIndex((prev) => Math.max(prev - 1, -1));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
+  useEffect(() => {
+    if (selectedIndex >= results.length) {
+      setSelectedIndex(results.length > 0 ? results.length - 1 : -1);
+    }
+  }, [results, selectedIndex]);
+
+  const statusText = useMemo(() => {
+    if (!query.trim()) {
+      return "Digita per cercare eventi, luoghi o artisti.";
+    }
+
+    if (loading) {
+      return "Ricerca in corso.";
+    }
+
+    if (errorMessage) {
+      return errorMessage;
+    }
+
+    if (results.length === 0) {
+      return `Nessun risultato per ${query}.`;
+    }
+
+    return `${results.length} risultati disponibili. Usa le frecce direzionali per scorrerli.`;
+  }, [errorMessage, loading, query, results.length]);
+
+  function closeResults() {
+    setOpen(false);
+    setSelectedIndex(-1);
+  }
+
+  function handleNavigateToSearch() {
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      return;
+    }
+    router.push(`/events?q=${encodeURIComponent(trimmedQuery)}`);
+    closeResults();
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setOpen(true);
+      setSelectedIndex((current) => Math.min(current + 1, results.length - 1));
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setSelectedIndex((current) => Math.max(current - 1, -1));
+      return;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
       if (selectedIndex >= 0 && results[selectedIndex]) {
         router.push(`/events/${results[selectedIndex].id}`);
-        setOpen(false);
-      } else if (query.trim()) {
-        router.push(`/events?q=${encodeURIComponent(query.trim())}`);
-        setOpen(false);
+        closeResults();
+      } else {
+        handleNavigateToSearch();
       }
-    } else if (e.key === "Escape") {
-      setOpen(false);
+      return;
+    }
+
+    if (event.key === "Escape") {
+      closeResults();
       inputRef.current?.blur();
     }
   }
 
+  const activeDescendant =
+    selectedIndex >= 0 && results[selectedIndex]
+      ? buildOptionId(listboxId, results[selectedIndex].id)
+      : undefined;
+
   return (
-    <div ref={containerRef} className="relative w-full max-w-md">
-      <div className="relative">
+    <div ref={containerRef} className="relative w-full max-w-xl">
+      <label htmlFor={inputId} className="sr-only">
+        Cerca eventi, luoghi o artisti
+      </label>
+      <div
+        className="relative"
+        role="combobox"
+        aria-expanded={open && query.trim().length > 0}
+        aria-haspopup="listbox"
+        aria-controls={listboxId}
+      >
         <svg
           className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
           strokeWidth={2}
+          aria-hidden="true"
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
         <input
           ref={inputRef}
+          id={inputId}
           type="search"
           placeholder="Cerca eventi, luoghi, artisti..."
           value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
+          onChange={(event) => {
+            setQuery(event.target.value);
             setOpen(true);
             setSelectedIndex(-1);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            if (query.trim()) {
+              setOpen(true);
+            }
+          }}
           onKeyDown={handleKeyDown}
-          className="w-full rounded-full border border-zinc-300 bg-white py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
+          className="w-full rounded-full border border-zinc-300 bg-white py-3 pl-10 pr-24 text-sm outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
+          aria-autocomplete="list"
+          aria-activedescendant={activeDescendant}
+          aria-describedby={statusId}
         />
-        {loading && (
-          <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
+        {query ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              closeResults();
+              setErrorMessage(null);
+              inputRef.current?.focus();
+            }}
+            className="absolute right-11 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+            aria-label="Cancella ricerca"
+          >
+            ✕
+          </button>
+        ) : null}
+        {loading ? (
+          <div className="absolute right-3.5 top-1/2 -translate-y-1/2" aria-hidden="true">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-rose-600" />
           </div>
-        )}
+        ) : null}
       </div>
 
-      {open && query.trim() && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
-          {results.length > 0 ? (
+      <p id={statusId} className="sr-only" aria-live="polite">
+        {statusText}
+      </p>
+
+      {open && query.trim() ? (
+        <div
+          id={listboxId}
+          role="listbox"
+          className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-xl"
+        >
+          {errorMessage ? (
+            <div className="space-y-3 px-4 py-5 text-sm text-zinc-600">
+              <p>{errorMessage}</p>
+              <button
+                type="button"
+                onClick={() => void search(query)}
+                className="font-semibold text-rose-700"
+              >
+                Riprova la ricerca
+              </button>
+            </div>
+          ) : results.length > 0 ? (
             <div className="max-h-80 overflow-y-auto">
-              {results.map((event, i) => {
+              {results.map((event, index) => {
                 const category = getCategoryMeta(event.category);
+                const optionId = buildOptionId(listboxId, event.id);
+
                 return (
                   <Link
                     key={event.id}
+                    id={optionId}
+                    role="option"
+                    aria-selected={selectedIndex === index}
                     href={`/events/${event.id}`}
-                    onClick={() => setOpen(false)}
+                    onClick={closeResults}
+                    onMouseEnter={() => setSelectedIndex(index)}
                     className={`flex items-start gap-3 px-4 py-3 transition hover:bg-zinc-50 ${
-                      i === selectedIndex ? "bg-zinc-50" : ""
+                      selectedIndex === index ? "bg-zinc-50" : ""
                     }`}
                   >
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-zinc-950">{event.title}</p>
-                      <div className="mt-1 flex items-center gap-2">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${category.badge}`}>
                           {category.label}
                         </span>
-                        <span className="text-xs text-zinc-500">{formatEventCardDate(event.startDate)}</span>
+                        <span className="text-xs text-zinc-500">
+                          {formatEventCardDate(event.startDate)}
+                        </span>
                       </div>
                       <p className="mt-1 truncate text-xs text-zinc-500">{event.venue}</p>
                     </div>
                   </Link>
                 );
               })}
-              <Link
-                href={`/events?q=${encodeURIComponent(query.trim())}`}
-                onClick={() => setOpen(false)}
-                className="block border-t border-zinc-100 px-4 py-3 text-center text-sm font-semibold text-rose-700 hover:bg-zinc-50"
+              <button
+                type="button"
+                onClick={handleNavigateToSearch}
+                className="block w-full border-t border-zinc-100 px-4 py-3 text-center text-sm font-semibold text-rose-700 transition hover:bg-zinc-50"
               >
-                Vedi tutti i risultati →
-              </Link>
+                Vedi tutti i risultati
+              </button>
             </div>
           ) : (
             <div className="px-4 py-6 text-center text-sm text-zinc-500">
@@ -144,7 +280,7 @@ export default function SearchBar() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
