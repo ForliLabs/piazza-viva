@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { NoDashboardEventsState } from "@/components/empty-states";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -11,7 +12,6 @@ export default async function DashboardPage() {
 
   const isOrganizer = user.role === "organizer" || user.role === "admin";
 
-  // Get user's events (if organizer) or attended events
   const [myEvents, attendanceCount, ticketCount] = await Promise.all([
     isOrganizer
       ? prisma.event.findMany({
@@ -30,11 +30,10 @@ export default async function DashboardPage() {
 
   const totalEvents = myEvents.length;
 
-  // For organizers: get ticket stats
   let totalTicketsSold = 0;
   let totalRevenue = 0;
   if (isOrganizer) {
-    const eventIds = myEvents.map((e) => e.id);
+    const eventIds = myEvents.map((event) => event.id);
     if (eventIds.length > 0) {
       const ticketStats = await prisma.ticket.aggregate({
         where: { eventId: { in: eventIds }, status: { in: ["active", "used"] } },
@@ -57,15 +56,18 @@ export default async function DashboardPage() {
             <h1 className="text-3xl font-semibold tracking-tight text-zinc-950">
               Ciao, {user.name || "utente"}
             </h1>
+            <p className="text-sm text-zinc-600">
+              Una panoramica chiara per capire cosa sta succedendo adesso: eventi, biglietti e prossime azioni.
+            </p>
           </div>
-          {isOrganizer && (
+          {isOrganizer ? (
             <Link
               href="/events/create"
               className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
             >
               Crea nuovo evento
             </Link>
-          )}
+          ) : null}
         </div>
       </section>
 
@@ -82,12 +84,12 @@ export default async function DashboardPage() {
           <p className="text-sm font-medium text-zinc-500">{isOrganizer ? "Biglietti venduti" : "I tuoi biglietti"}</p>
           <p className="mt-2 text-3xl font-bold text-zinc-950">{isOrganizer ? totalTicketsSold : ticketCount}</p>
         </div>
-        {isOrganizer && (
+        {isOrganizer ? (
           <div className="rounded-[24px] border border-zinc-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-medium text-zinc-500">Ricavi totali</p>
             <p className="mt-2 text-3xl font-bold text-emerald-600">€{totalRevenue.toFixed(2)}</p>
           </div>
-        )}
+        ) : null}
       </section>
 
       <section className="space-y-6">
@@ -107,10 +109,10 @@ export default async function DashboardPage() {
               return (
                 <div
                   key={event.id}
-                  className="flex items-center justify-between rounded-[24px] border border-zinc-200 bg-white px-6 py-4 shadow-sm"
+                  className="flex flex-col gap-4 rounded-[24px] border border-zinc-200 bg-white px-6 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex-1">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <h3 className="font-semibold text-zinc-950">{event.title}</h3>
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                         event.status === "published"
@@ -137,7 +139,7 @@ export default async function DashboardPage() {
                   <div className="flex gap-2">
                     <Link
                       href={`/events/${event.id}`}
-                      className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                      className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                     >
                       Vedi
                     </Link>
@@ -147,41 +149,29 @@ export default async function DashboardPage() {
             })}
           </div>
         ) : (
-          <div className="rounded-[24px] border border-dashed border-zinc-300 bg-white px-8 py-12 text-center">
-            <p className="text-zinc-600">
-              {isOrganizer
-                ? "Non hai ancora creato nessun evento."
-                : "Non hai ancora partecipato a nessun evento."}
-            </p>
-            <Link
-              href={isOrganizer ? "/events/create" : "/events"}
-              className="mt-4 inline-block rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              {isOrganizer ? "Crea il primo evento" : "Esplora gli eventi"}
-            </Link>
-          </div>
+          <NoDashboardEventsState isOrganizer={isOrganizer} />
         )}
       </section>
 
-      {isOrganizer && (
+      {isOrganizer ? (
         <section className="rounded-[28px] border border-zinc-200 bg-white p-8 shadow-sm">
           <h2 className="text-xl font-semibold text-zinc-950">Strumenti organizzatore</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <Link href="/dashboard/events" className="rounded-2xl border border-zinc-200 p-5 hover:bg-zinc-50">
+            <Link href="/dashboard/events" className="rounded-2xl border border-zinc-200 p-5 transition hover:bg-zinc-50">
               <p className="font-semibold text-zinc-950">Gestione eventi</p>
               <p className="mt-1 text-sm text-zinc-600">Modifica, duplica e gestisci i tuoi eventi.</p>
             </Link>
-            <Link href="/dashboard/analytics" className="rounded-2xl border border-zinc-200 p-5 hover:bg-zinc-50">
+            <Link href="/dashboard/analytics" className="rounded-2xl border border-zinc-200 p-5 transition hover:bg-zinc-50">
               <p className="font-semibold text-zinc-950">Analytics</p>
               <p className="mt-1 text-sm text-zinc-600">Visualizzazioni, partecipazioni e trend.</p>
             </Link>
-            <Link href="/profile" className="rounded-2xl border border-zinc-200 p-5 hover:bg-zinc-50">
+            <Link href="/profile" className="rounded-2xl border border-zinc-200 p-5 transition hover:bg-zinc-50">
               <p className="font-semibold text-zinc-950">Profilo</p>
               <p className="mt-1 text-sm text-zinc-600">Aggiorna le tue informazioni e preferenze.</p>
             </Link>
           </div>
         </section>
-      )}
+      ) : null}
     </div>
   );
 }

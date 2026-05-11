@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
+import { NoFeedState } from "@/components/empty-states";
 import FollowButton from "@/components/follow-button";
 import { getCurrentUser } from "@/lib/auth";
 import { getSocialFeed, getSuggestedFollows } from "@/lib/social";
@@ -29,12 +30,14 @@ export default async function FeedPage() {
       <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
         <section className="space-y-4">
           {feed.length === 0 ? (
-            <div className="rounded-[28px] border border-dashed border-zinc-300 bg-white px-8 py-12 text-center">
-              <p className="text-zinc-600">Il tuo feed è ancora vuoto. Inizia a seguire il tuo network locale.</p>
-            </div>
+            <NoFeedState />
           ) : (
             feed.map((item) => (
-              <Link key={item.id} href={item.href} className="block rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <Link
+                key={item.id}
+                href={item.href}
+                className="block rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              >
                 <p className="text-xs font-semibold uppercase tracking-[0.24em] text-zinc-500">{item.kind.replaceAll("_", " ")}</p>
                 <h2 className="mt-2 text-xl font-semibold text-zinc-950">{item.title}</h2>
                 <p className="mt-2 text-sm leading-6 text-zinc-600">{item.body}</p>

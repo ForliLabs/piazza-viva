@@ -1,9 +1,10 @@
 import Link from "next/link";
 
-import EventCard from "@/components/event-card";
 import DigestSection from "@/components/digest-section";
+import EventCard from "@/components/event-card";
 import RecommendedEvents from "@/components/recommended-events";
 import { WebsiteJsonLd } from "@/components/json-ld";
+import { getCurrentUser } from "@/lib/auth";
 import { categoryMeta, getFeaturedEvents } from "@/lib/data";
 import { generateDigest } from "@/lib/digest";
 
@@ -19,8 +20,13 @@ const showcaseCategories = [
 ] as const;
 
 export default async function Home() {
-  const featuredEvents = await getFeaturedEvents(6);
-  const digest = await generateDigest();
+  const [featuredEvents, digest, user] = await Promise.all([
+    getFeaturedEvents(6),
+    generateDigest(),
+    getCurrentUser(),
+  ]);
+
+  const onboardingHref = user ? "/profile" : "/auth/register";
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-6 py-10 lg:px-8 lg:py-16">
@@ -38,18 +44,24 @@ export default async function Home() {
               Ogni evento, festival e momento della tua città, in un&apos;unica app.
             </p>
           </div>
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
             <Link
               href="/events"
-              className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-100"
+              className="rounded-full bg-white px-6 py-3 text-center text-sm font-semibold text-zinc-950 transition hover:bg-zinc-100"
             >
               Scopri gli eventi
             </Link>
             <Link
               href="/calendar"
-              className="rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+              className="rounded-full border border-white/20 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/10"
             >
               Apri il calendario
+            </Link>
+            <Link
+              href={onboardingHref}
+              className="rounded-full border border-white/20 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/10"
+            >
+              {user ? "Personalizza PiazzaViva" : "Inizia in 3 mosse"}
             </Link>
           </div>
         </div>
@@ -73,6 +85,55 @@ export default async function Home() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="rounded-[36px] border border-zinc-200 bg-white px-8 py-10 shadow-sm lg:px-12">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-3">
+            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
+              Primo accesso
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
+              Inizia a usare PiazzaViva in tre mosse
+            </h2>
+            <p className="max-w-2xl text-sm leading-7 text-zinc-600">
+              La piattaforma funziona meglio quando ti accompagna dal primo click: account, preferenze e primi eventi da salvare.
+            </p>
+          </div>
+          <Link
+            href={onboardingHref}
+            className="rounded-full bg-zinc-950 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-zinc-800"
+          >
+            {user ? "Completa il profilo" : "Crea il tuo account"}
+          </Link>
+        </div>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {[
+            {
+              step: "01",
+              title: user ? "Rientra quando vuoi" : "Crea il tuo account",
+              body: user
+                ? "Accedi una volta e ritrova interessi, follow e partecipazioni su ogni dispositivo."
+                : "Registrati in meno di un minuto per salvare preferenze, seguire luoghi e gestire i tuoi eventi.",
+            },
+            {
+              step: "02",
+              title: "Scegli i tuoi interessi",
+              body: "Seleziona musica, cultura, cibo, sport e altro per ricevere suggerimenti utili invece di un catalogo generico.",
+            },
+            {
+              step: "03",
+              title: "Salva e condividi gli eventi",
+              body: "Segna “Partecipo” o “Mi interessa”, aggiungi al calendario e resta sincronizzato con la tua settimana.",
+            },
+          ].map((item) => (
+            <article key={item.step} className="rounded-[28px] bg-zinc-50 p-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-zinc-400">Step {item.step}</p>
+              <h3 className="mt-3 text-xl font-semibold text-zinc-950">{item.title}</h3>
+              <p className="mt-3 text-sm leading-6 text-zinc-600">{item.body}</p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -127,13 +188,13 @@ export default async function Home() {
           events={digest.tonight.events}
           emptyMessage="Nessun evento in programma per stasera. Controlla il weekend!"
         />
-        {!digest.weekend.empty && (
+        {!digest.weekend.empty ? (
           <DigestSection
             title={digest.weekend.title}
             events={digest.weekend.events}
             emptyMessage=""
           />
-        )}
+        ) : null}
       </section>
 
       <RecommendedEvents />
