@@ -75,7 +75,7 @@ model Event {
   featured      Boolean  @default(false)
   latitude      Float    @default(44.222)
   longitude     Float    @default(12.041)
-  status        String   @default("published") // draft | published | cancelled
+  status        String   @default("published") // draft | published | rejected | cancelled
   source        String   @default("manual") // manual | scraped | verified
   capacity      Int?
   seriesId      String?
@@ -129,8 +129,9 @@ model Ticket {
   email      String
   type       String   @default("general") // general | student | group
   qrCode     String   @unique
-  status     String   @default("active") // active | used | cancelled | refunded
+  status     String   @default("active") // active | pending_payment | used | cancelled | refunded
   price      Float?
+  stripePaymentIntentId String?
   checkedIn  Boolean  @default(false)
   checkedAt  DateTime?
   createdAt  DateTime @default(now())
