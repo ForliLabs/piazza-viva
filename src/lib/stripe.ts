@@ -118,10 +118,10 @@ export async function handleWebhookEvent(payload: string, signature: string) {
           where: { id: ticketId },
           data: {
             status: "active",
+            stripePaymentIntentId: paymentId,
           },
         });
 
-        // Store payment reference on the event for the ticket
         const ticket = await prisma.ticket.findUnique({
           where: { id: ticketId },
           select: { eventId: true, email: true, name: true, type: true, price: true, qrCode: true, userId: true },
@@ -171,15 +171,14 @@ export async function createRefund(ticketId: string) {
 
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
-    include: { event: true },
   });
 
   if (!ticket) throw new Error("Biglietto non trovato.");
   if (ticket.checkedIn) throw new Error("Biglietto già utilizzato, rimborso non possibile.");
 
-  if (ticket.event.stripePaymentId) {
+  if (ticket.stripePaymentIntentId) {
     await stripeClient.refunds.create({
-      payment_intent: ticket.event.stripePaymentId,
+      payment_intent: ticket.stripePaymentIntentId,
     });
   }
 
