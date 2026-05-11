@@ -26,8 +26,10 @@ const SESSION_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
  * @param salt - The hex-encoded salt.
  * @returns The hex-encoded hash.
  */
+const PASSWORD_ITERATIONS = 10_000;
+
 function hashPassword(password: string, salt: string): string {
-  return crypto.pbkdf2Sync(password, salt, 10000, 64, "sha512").toString("hex");
+  return crypto.pbkdf2Sync(password, salt, PASSWORD_ITERATIONS, 64, "sha512").toString("hex");
 }
 
 /**
@@ -46,7 +48,12 @@ function generateSalt(): string {
  */
 export function verifyPassword(password: string, stored: string): boolean {
   const [salt, hash] = stored.split(":");
-  return hashPassword(password, salt) === hash;
+  if (!salt || !hash) return false;
+
+  const computed = hashPassword(password, salt);
+  if (computed.length !== hash.length) return false;
+
+  return crypto.timingSafeEqual(Buffer.from(computed, "hex"), Buffer.from(hash, "hex"));
 }
 
 /**
