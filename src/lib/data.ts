@@ -575,6 +575,7 @@ export async function createEvent(input: CreateEventInput) {
       title,
       description,
       startDate: new Date(input.startDate),
+      endDate: input.endDate ? new Date(input.endDate) : null,
       venue,
       address,
       city,
@@ -602,6 +603,7 @@ export async function updateEvent(id: string, updates: Partial<CreateEventInput>
   if (updates.title !== undefined) data.title = updates.title.trim();
   if (updates.description !== undefined) data.description = updates.description.trim();
   if (updates.startDate !== undefined) data.startDate = new Date(updates.startDate);
+  if (updates.endDate !== undefined) data.endDate = updates.endDate ? new Date(updates.endDate) : null;
   if (updates.venue !== undefined) data.venue = updates.venue.trim();
   if (updates.address !== undefined) data.address = updates.address.trim();
   if (updates.city !== undefined) data.city = updates.city.trim();
@@ -611,6 +613,7 @@ export async function updateEvent(id: string, updates: Partial<CreateEventInput>
   if (updates.price !== undefined) data.price = updates.price;
   if (updates.image !== undefined) data.image = updates.image.trim();
   if (updates.imageUrl !== undefined) data.imageUrl = updates.imageUrl.trim();
+  if (updates.capacity !== undefined) data.capacity = updates.capacity;
   if (updates.latitude !== undefined) data.latitude = updates.latitude;
   if (updates.longitude !== undefined) data.longitude = updates.longitude;
 

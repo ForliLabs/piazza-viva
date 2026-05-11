@@ -53,6 +53,7 @@ export type CreateEventInput = {
   title: string;
   description: string;
   startDate: string;
+  endDate?: string;
   venue: string;
   address: string;
   city?: string;
