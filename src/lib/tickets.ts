@@ -29,6 +29,14 @@ import crypto from "crypto";
 /** Valid ticket types with associated pricing rules. */
 export type TicketType = "general" | "student" | "group";
 
+export function calculateTicketPrice(basePrice: number | null | undefined, type: TicketType = "general") {
+  const normalizedBasePrice = basePrice ?? 0;
+  if (type === "student" && normalizedBasePrice > 0) {
+    return Math.round(normalizedBasePrice * 0.8 * 100) / 100;
+  }
+  return normalizedBasePrice;
+}
+
 /**
  * Generate a unique QR code string for a ticket.
  * Format: `PV-{base36 timestamp}-{8 hex chars}`
@@ -70,11 +78,7 @@ export async function createTicket(params: {
     }
   }
 
-  // Calculate price with student discount
-  let ticketPrice = params.price ?? event.price ?? 0;
-  if (params.type === "student" && ticketPrice > 0) {
-    ticketPrice = Math.round(ticketPrice * 0.8 * 100) / 100; // 20% student discount
-  }
+  const ticketPrice = params.price ?? calculateTicketPrice(event.price, params.type);
 
   const qrCode = generateQRCode();
 
