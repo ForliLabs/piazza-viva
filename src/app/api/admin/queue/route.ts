@@ -28,10 +28,11 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, action: "published", count: ids.length });
 
     case "reject":
-      await prisma.event.deleteMany({
+      await prisma.event.updateMany({
         where: { id: { in: ids } },
+        data: { status: "rejected" },
       });
-      return Response.json({ ok: true, action: "deleted", count: ids.length });
+      return Response.json({ ok: true, action: "rejected", count: ids.length });
 
     case "hide":
       await prisma.event.updateMany({

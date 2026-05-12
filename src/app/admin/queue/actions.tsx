@@ -2,23 +2,34 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/toast";
 
 export default function QueueActions({ eventId }: { eventId: string }) {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
 
   async function handleAction(action: "approve" | "reject") {
     if (loading) return;
+    if (action === "reject" && !window.confirm("Vuoi davvero rifiutare questo evento? Potrai ripubblicarlo più tardi dalla lista admin.")) {
+      return;
+    }
+
     setLoading(true);
     try {
-      await fetch("/api/admin/queue", {
+      const response = await fetch("/api/admin/queue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, eventId }),
       });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || "Operazione non riuscita.");
+      }
+      toast.success(action === "approve" ? "Evento approvato." : "Evento rifiutato.");
       router.refresh();
-    } catch {
-      // silent
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossibile aggiornare la moderazione.");
     } finally {
       setLoading(false);
     }

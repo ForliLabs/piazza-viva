@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import QueueActions from "./actions";
 
@@ -40,7 +41,7 @@ export default async function AdminQueuePage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-lg font-semibold text-zinc-950">{event.title}</h3>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                       event.source === "scraped"
@@ -49,6 +50,14 @@ export default async function AdminQueuePage() {
                     }`}>
                       {event.source === "scraped" ? "Scrappato" : "Manuale"}
                     </span>
+                    <Link
+                      href={`/events/${event.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold text-rose-700 hover:text-rose-800"
+                    >
+                      Anteprima completa ↗
+                    </Link>
                   </div>
                   <p className="text-sm text-zinc-600 line-clamp-2">{event.description}</p>
                   <div className="flex flex-wrap gap-3 text-xs text-zinc-500">
