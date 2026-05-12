@@ -1,10 +1,16 @@
 import { validateImage, uploadImage } from "@/lib/upload";
 import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/security";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return Response.json({ error: "Devi effettuare il login." }, { status: 401 });
+  }
+
+  const rateLimit = checkRateLimit(`upload:${user.id}`, RATE_LIMITS.upload);
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(rateLimit);
   }
 
   try {

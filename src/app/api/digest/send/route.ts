@@ -9,7 +9,11 @@ export async function POST(request: Request) {
   // Simple auth check via secret header (for cron jobs)
   const authHeader = request.headers.get("authorization");
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret) {
+    if (process.env.NODE_ENV === "production") {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  } else if (authHeader !== `Bearer ${cronSecret}`) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -17,9 +21,15 @@ export async function POST(request: Request) {
     const digest = await generateDigest();
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it";
 
-    // Get all users who haven't opted out of emails
     const users = await prisma.user.findMany({
-      where: { email: { not: "" } },
+      where: {
+        email: { not: "" },
+        NOT: {
+          notificationPreferences: {
+            some: { channel: "email", category: "digest", enabled: false },
+          },
+        },
+      },
       select: { email: true, name: true },
     });
 

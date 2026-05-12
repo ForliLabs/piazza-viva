@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { updateEvent, getEventById } from "@/lib/data";
+import { validateEventInput } from "@/lib/validation";
 
 export async function PATCH(
   request: Request,
@@ -23,18 +24,17 @@ export async function PATCH(
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    const validation = validateEventInput(body);
+    if (!validation.success) {
+      return Response.json({ error: validation.error }, { status: 400 });
+    }
+
     const updated = await updateEvent(id, {
-      title: body.title as string | undefined,
-      description: body.description as string | undefined,
-      startDate: body.startDate as string | undefined,
-      venue: body.venue as string | undefined,
-      address: body.address as string | undefined,
-      city: body.city as string | undefined,
-      category: body.category as "cultura" | "musica" | "cibo" | "sport" | "universita" | "famiglia" | "tradizione" | "social" | undefined,
-      price: body.price as number | null | undefined,
-      image: body.image as string | undefined,
-      imageUrl: body.imageUrl as string | undefined,
-      capacity: body.capacity as number | undefined,
+      ...validation.data,
+      category: validation.data.category as "cultura" | "musica" | "cibo" | "sport" | "universita" | "famiglia" | "tradizione" | "social",
+      organizer: event.organizer,
+      organizerInfo: event.organizerInfo,
+      organizerId: event.organizerId || undefined,
     });
 
     return Response.json({ event: updated });

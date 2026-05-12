@@ -1,26 +1,39 @@
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { emit } from "@/lib/events";
+import { checkRateLimit, getClientIP, RATE_LIMITS, rateLimitResponse } from "@/lib/security";
 import { createCheckoutSession, isStripeConfigured } from "@/lib/stripe";
-import { createTicket } from "@/lib/tickets";
+import { calculateTicketPrice, createTicket } from "@/lib/tickets";
+import { validateCheckoutInput } from "@/lib/validation";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
-      eventId: string;
-      eventTitle: string;
-      name: string;
-      email: string;
-      type?: "general" | "student" | "group";
-      price: number;
-    };
+    const rateLimit = checkRateLimit(`checkout:${getClientIP(request)}`, RATE_LIMITS.payment);
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit);
+    }
 
-    if (!body.eventId || !body.name || !body.email) {
-      return Response.json({ error: "Dati mancanti." }, { status: 400 });
+    const body = (await request.json()) as Record<string, unknown>;
+    const validation = validateCheckoutInput(body);
+    if (!validation.success) {
+      return Response.json({ error: validation.error }, { status: 400 });
+    }
+
+    const event = await prisma.event.findUnique({
+      where: { id: validation.data.eventId },
+      select: { id: true, title: true, price: true },
+    });
+    if (!event) {
+      return Response.json({ error: "Evento non trovato." }, { status: 404 });
+    }
+
+    const authoritativePrice = calculateTicketPrice(event.price, validation.data.type);
+    if (Math.abs(validation.data.price - authoritativePrice) > 0.01) {
+      return Response.json({ error: "Prezzo non valido." }, { status: 400 });
     }
 
     const stripeEnabled = await isStripeConfigured();
-    if (body.price > 0 && !stripeEnabled) {
+    if (authoritativePrice > 0 && !stripeEnabled) {
       return Response.json(
         { error: "I pagamenti online non sono disponibili al momento per gli eventi a pagamento." },
         { status: 503 },
@@ -29,12 +42,12 @@ export async function POST(request: Request) {
 
     const user = await getCurrentUser();
     const ticket = await createTicket({
-      eventId: body.eventId,
+      eventId: event.id,
       userId: user?.id,
-      name: body.name,
-      email: body.email,
-      type: body.type,
-      price: body.price,
+      name: validation.data.name,
+      email: validation.data.email,
+      type: validation.data.type,
+      price: authoritativePrice,
     });
 
     await emit("ticket.created", {
@@ -47,20 +60,20 @@ export async function POST(request: Request) {
       type: ticket.type,
     });
 
-    if (body.price > 0) {
+    if (authoritativePrice > 0) {
       const origin = request.headers.get("origin") || "http://localhost:3000";
 
       try {
         const { url } = await createCheckoutSession({
-          eventId: body.eventId,
-          eventTitle: body.eventTitle,
+          eventId: event.id,
+          eventTitle: event.title || validation.data.eventTitle,
           ticketId: ticket.id,
-          price: body.price,
-          customerEmail: body.email,
-          customerName: body.name,
-          ticketType: body.type || "general",
-          successUrl: `${origin}/events/${body.eventId}?payment=success&ticket=${ticket.id}`,
-          cancelUrl: `${origin}/events/${body.eventId}?payment=cancelled`,
+          price: authoritativePrice,
+          customerEmail: validation.data.email,
+          customerName: validation.data.name,
+          ticketType: validation.data.type,
+          successUrl: `${origin}/events/${event.id}?payment=success&ticket=${ticket.id}`,
+          cancelUrl: `${origin}/events/${event.id}?payment=cancelled`,
         });
 
         return Response.json({ checkoutUrl: url, ticketId: ticket.id });

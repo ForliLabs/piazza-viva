@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { validateProfileInput } from "@/lib/validation";
 
 export async function PUT(request: Request) {
   const user = await getCurrentUser();
@@ -7,15 +8,15 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Non autenticato." }, { status: 401 });
   }
 
-  const body = (await request.json()) as { name?: string; bio?: string; interests?: string };
+  const body = (await request.json()) as Record<string, unknown>;
+  const validation = validateProfileInput(body);
+  if (!validation.success) {
+    return Response.json({ error: validation.error }, { status: 400 });
+  }
 
   await prisma.user.update({
     where: { id: user.id },
-    data: {
-      name: body.name?.trim() || user.name,
-      bio: body.bio?.trim() ?? user.bio,
-      interests: body.interests ?? user.interests,
-    },
+    data: validation.data,
   });
 
   return Response.json({ ok: true });

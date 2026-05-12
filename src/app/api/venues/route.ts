@@ -1,3 +1,6 @@
+import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit, getClientIP, RATE_LIMITS, rateLimitResponse } from "@/lib/security";
+import { validateVenueInput } from "@/lib/validation";
 import { getAllVenues, searchVenues, createVenue } from "@/lib/venues";
 
 export const dynamic = "force-dynamic";
@@ -18,21 +21,23 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
-      name: string;
-      address: string;
-      city?: string;
-      latitude: number;
-      longitude: number;
-      capacity?: number;
-      description?: string;
-    };
-
-    if (!body.name || !body.address) {
-      return Response.json({ error: "Nome e indirizzo sono obbligatori" }, { status: 400 });
+    const user = await getCurrentUser();
+    if (!user || (user.role !== "organizer" && user.role !== "admin")) {
+      return Response.json({ error: "Solo organizzatori e admin possono creare luoghi." }, { status: 403 });
     }
 
-    const venue = await createVenue(body);
+    const rateLimit = checkRateLimit(`venues:${getClientIP(request)}`, RATE_LIMITS.general);
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit);
+    }
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const validation = validateVenueInput(body);
+    if (!validation.success) {
+      return Response.json({ error: validation.error }, { status: 400 });
+    }
+
+    const venue = await createVenue(validation.data);
     return Response.json({ venue }, { status: 201 });
   } catch (error) {
     return Response.json(

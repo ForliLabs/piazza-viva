@@ -1,4 +1,6 @@
+import { getCurrentUser } from "@/lib/auth";
 import { createEvent, filterEvents, getAllEvents, normalizeCategory, normalizeDateFilter } from "@/lib/data";
+import { validateEventInput } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -13,32 +15,27 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
-      title?: string;
-      description?: string;
-      startDate?: string;
-      venue?: string;
-      address?: string;
-      city?: string;
-      category?: string;
-      organizer?: string;
-      organizerInfo?: string;
-      price?: number | null;
-      image?: string;
-    };
+    const user = await getCurrentUser();
+    if (!user) {
+      return Response.json({ error: "Accedi per pubblicare un evento." }, { status: 401 });
+    }
+
+    if (user.role !== "organizer" && user.role !== "admin") {
+      return Response.json({ error: "Serve un account organizzatore per pubblicare eventi." }, { status: 403 });
+    }
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const validation = validateEventInput(body);
+    if (!validation.success) {
+      return Response.json({ error: validation.error }, { status: 400 });
+    }
 
     const event = await createEvent({
-      title: body.title || "",
-      description: body.description || "",
-      startDate: body.startDate || "",
-      venue: body.venue || "",
-      address: body.address || "",
-      city: body.city,
-      category: (body.category as Parameters<typeof createEvent>[0]["category"]) || "cultura",
-      organizer: body.organizer,
-      organizerInfo: body.organizerInfo,
-      price: body.price,
-      image: body.image,
+      ...validation.data,
+      category: validation.data.category as Parameters<typeof createEvent>[0]["category"],
+      organizer: user.name?.trim() || user.email,
+      organizerInfo: `Evento pubblicato da ${user.name?.trim() || user.email} su PiazzaViva.`,
+      organizerId: user.id,
     });
 
     // Emit domain event
