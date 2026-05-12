@@ -56,11 +56,14 @@ export async function processNextJob(): Promise<{
 
   if (!job) return { processed: false };
 
-  // Mark as running
-  await prisma.job.update({
-    where: { id: job.id },
+  const claim = await prisma.job.updateMany({
+    where: { id: job.id, status: "pending" },
     data: { status: "running", startedAt: new Date() },
   });
+
+  if (claim.count === 0) {
+    return { processed: false };
+  }
 
   try {
     const payload = job.payload ? JSON.parse(job.payload) : {};
@@ -137,9 +140,15 @@ async function executeDigestSend() {
     return;
   }
 
-  // Find users who want digest emails
   const users = await prisma.user.findMany({
-    where: { email: { not: "" } },
+    where: {
+      email: { not: "" },
+      NOT: {
+        notificationPreferences: {
+          some: { channel: "email", category: "digest", enabled: false },
+        },
+      },
+    },
     select: { email: true, name: true },
     take: 100,
   });
@@ -234,15 +243,27 @@ async function executeRecommendationRefresh() {
 
   const { calculateUserAffinity } = await import("@/lib/recommendations");
 
+  const recommendations = [] as Array<{ userId: string; eventId: string; score: number; reason: string | null }>;
+
   for (const user of users) {
     for (const event of events) {
       const { score, reason } = await calculateUserAffinity(user.id, event.id, event.category);
-      await prisma.recommendation.upsert({
-        where: { userId_eventId: { userId: user.id, eventId: event.id } },
-        update: { score, reason },
-        create: { userId: user.id, eventId: event.id, score, reason },
-      });
+      recommendations.push({ userId: user.id, eventId: event.id, score, reason: reason || null });
     }
+  }
+
+  if (recommendations.length > 0) {
+    await prisma.$transaction([
+      prisma.recommendation.deleteMany({
+        where: {
+          userId: { in: users.map((user) => user.id) },
+          eventId: { in: events.map((event) => event.id) },
+        },
+      }),
+      prisma.recommendation.createMany({
+        data: recommendations,
+      }),
+    ]);
   }
 
   console.log(`[Job] Refreshed recommendations for ${users.length} users × ${events.length} events`);
