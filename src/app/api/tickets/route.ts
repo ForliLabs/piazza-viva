@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { emit } from "@/lib/events";
 import {
   cancelTicket,
@@ -25,6 +26,17 @@ export async function POST(request: Request) {
     if (body.action === "create") {
       if (!body.eventId || !body.name || !body.email) {
         return Response.json({ error: "Dati mancanti." }, { status: 400 });
+      }
+
+      const event = await prisma.event.findUnique({
+        where: { id: body.eventId },
+        select: { price: true },
+      });
+      if (!event) {
+        return Response.json({ error: "Evento non trovato." }, { status: 404 });
+      }
+      if ((event.price ?? 0) > 0) {
+        return Response.json({ error: "Per gli eventi a pagamento usa il checkout dedicato." }, { status: 400 });
       }
 
       const ticket = await createTicket({
@@ -59,8 +71,20 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "checkin") {
+      if (!user) {
+        return Response.json({ error: "Accedi come organizzatore per fare il check-in." }, { status: 401 });
+      }
       if (!body.qrCode) {
         return Response.json({ error: "Codice QR mancante." }, { status: 400 });
+      }
+      const existingTicket = await getTicketByQR(body.qrCode);
+      if (!existingTicket) {
+        return Response.json({ error: "Biglietto non trovato." }, { status: 404 });
+      }
+      const isOrganizer = user.role === "organizer" || user.role === "admin";
+      const canManageTicket = user.role === "admin" || existingTicket.event.organizerId === user.id;
+      if (!isOrganizer || !canManageTicket) {
+        return Response.json({ error: "Non autorizzato al check-in per questo evento." }, { status: 403 });
       }
       const ticket = await checkInTicket(body.qrCode);
       return Response.json({ ticket });
@@ -90,10 +114,21 @@ export async function GET(request: Request) {
 
   // Look up ticket by QR code (for check-in scanning)
   if (qrCode) {
+    if (!user) {
+      return Response.json({ error: "Accedi per consultare i biglietti." }, { status: 401 });
+    }
+
     const ticket = await getTicketByQR(qrCode);
     if (!ticket) {
       return Response.json({ error: "Biglietto non trovato." }, { status: 404 });
     }
+
+    const isOrganizer = user.role === "organizer" || user.role === "admin";
+    const canManageTicket = user.role === "admin" || ticket.event.organizerId === user.id;
+    if (!isOrganizer || !canManageTicket) {
+      return Response.json({ error: "Non autorizzato a visualizzare questo biglietto." }, { status: 403 });
+    }
+
     return Response.json({ ticket });
   }
 
