@@ -9,6 +9,7 @@ type FormState = {
   titolo: string;
   descrizione: string;
   dataOra: string;
+  dataOraFine: string;
   luogo: string;
   indirizzo: string;
   categoria:
@@ -32,6 +33,7 @@ const initialState: FormState = {
   titolo: "",
   descrizione: "",
   dataOra: "",
+  dataOraFine: "",
   luogo: "",
   indirizzo: "",
   categoria: "cultura",
@@ -64,7 +66,11 @@ function validate(form: FormState): FieldErrors {
   }
 
   if (!form.dataOra) {
-    errors.dataOra = "Seleziona data e ora dell'evento.";
+    errors.dataOra = "Seleziona data e ora dell’evento.";
+  }
+
+  if (form.dataOraFine && form.dataOra && new Date(form.dataOraFine) <= new Date(form.dataOra)) {
+    errors.dataOraFine = "La fine deve essere successiva all’inizio.";
   }
 
   if (form.luogo.trim().length < 3) {
@@ -125,6 +131,7 @@ export default function CreateEventForm() {
           title: form.titolo,
           description: form.descrizione,
           startDate: new Date(form.dataOra).toISOString(),
+          endDate: form.dataOraFine ? new Date(form.dataOraFine).toISOString() : undefined,
           venue: form.luogo,
           address: form.indirizzo,
           category: form.categoria,
@@ -132,8 +139,6 @@ export default function CreateEventForm() {
           image: form.immagine,
           imageUrl: form.imageUrl || undefined,
           capacity: form.capacity ? Number(form.capacity) : undefined,
-          organizer: "Community PiazzaViva",
-          organizerInfo: "Evento inviato tramite il form di pubblicazione di PiazzaViva.",
         }),
       });
 
@@ -163,7 +168,7 @@ export default function CreateEventForm() {
       <div className="rounded-[24px] bg-zinc-50 p-5 text-sm leading-6 text-zinc-600">
         <p className="font-semibold text-zinc-950">Cosa succede dopo?</p>
         <p className="mt-2">
-          Inserisci i dettagli principali, aggiungi un'immagine o una nota visiva e pubblica. Potrai poi condividere il link dell'evento o aggiornarlo in dashboard.
+          Inserisci i dettagli principali, aggiungi un&apos;immagine o una nota visiva e pubblica. Potrai poi condividere il link dell&apos;evento o aggiornarlo in dashboard.
         </p>
       </div>
 
@@ -217,7 +222,7 @@ export default function CreateEventForm() {
         {fieldErrors.descrizione ? <p id="event-description-error" className="text-sm text-red-600">{fieldErrors.descrizione}</p> : null}
       </label>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-3">
         <label className="space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-date-time">
           <span>Data e ora *</span>
           <input
@@ -230,6 +235,23 @@ export default function CreateEventForm() {
             aria-describedby={fieldErrors.dataOra ? "event-date-error" : undefined}
           />
           {fieldErrors.dataOra ? <p id="event-date-error" className="text-sm text-red-600">{fieldErrors.dataOra}</p> : null}
+        </label>
+
+        <label className="space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-end-date-time">
+          <span>Data e ora fine</span>
+          <input
+            id="event-end-date-time"
+            type="datetime-local"
+            value={form.dataOraFine}
+            onChange={(event) => updateField("dataOraFine", event.target.value)}
+            className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
+            aria-invalid={!!fieldErrors.dataOraFine}
+            aria-describedby={fieldErrors.dataOraFine ? "event-end-date-error" : "event-end-date-help"}
+          />
+          <p id="event-end-date-help" className="text-xs text-zinc-500">
+            Facoltativa, ma utile per calendario e promemoria corretti.
+          </p>
+          {fieldErrors.dataOraFine ? <p id="event-end-date-error" className="text-sm text-red-600">{fieldErrors.dataOraFine}</p> : null}
         </label>
 
         <label className="space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-price">
@@ -282,19 +304,6 @@ export default function CreateEventForm() {
         </label>
       </div>
 
-      <ImageUpload currentUrl={form.imageUrl || null} onUpload={(url) => updateField("imageUrl", url)} />
-
-      <label className="block space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-visual-note">
-        <span>Nota visiva (se nessuna immagine)</span>
-        <input
-          id="event-visual-note"
-          value={form.immagine}
-          onChange={(event) => updateField("immagine", event.target.value)}
-          className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
-          placeholder="Breve descrizione visiva dell'evento"
-        />
-      </label>
-
       <label className="block space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-address">
         <span>Indirizzo / punto di ritrovo *</span>
         <input
@@ -307,6 +316,19 @@ export default function CreateEventForm() {
           aria-describedby={fieldErrors.indirizzo ? "event-address-error" : undefined}
         />
         {fieldErrors.indirizzo ? <p id="event-address-error" className="text-sm text-red-600">{fieldErrors.indirizzo}</p> : null}
+      </label>
+
+      <ImageUpload currentUrl={form.imageUrl || null} onUpload={(url) => updateField("imageUrl", url)} />
+
+      <label className="block space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-visual-note">
+        <span>Nota visiva (se nessuna immagine)</span>
+        <input
+          id="event-visual-note"
+          value={form.immagine}
+          onChange={(event) => updateField("immagine", event.target.value)}
+          className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
+          placeholder="Breve descrizione visiva dell’evento"
+        />
       </label>
 
       {error ? (

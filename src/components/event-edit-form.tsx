@@ -15,6 +15,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
     title: event.title,
     description: event.description,
     startDate: new Date(event.startDate).toISOString().slice(0, 16),
+    endDate: event.endDate ? new Date(event.endDate).toISOString().slice(0, 16) : "",
     venue: event.venue,
     address: event.address,
     city: event.city,
@@ -42,6 +43,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           title: form.title,
           description: form.description,
           startDate: new Date(form.startDate).toISOString(),
+          endDate: form.endDate ? new Date(form.endDate).toISOString() : undefined,
           venue: form.venue,
           address: form.address,
           city: form.city,
@@ -141,13 +143,22 @@ export default function EventEditForm({ event }: EventEditFormProps) {
         />
       </label>
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-4">
         <label className="space-y-2 text-sm font-medium text-zinc-700">
           <span>Data e ora</span>
           <input
             type="datetime-local"
             value={form.startDate}
             onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+            className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
+          />
+        </label>
+        <label className="space-y-2 text-sm font-medium text-zinc-700">
+          <span>Data e ora fine</span>
+          <input
+            type="datetime-local"
+            value={form.endDate}
+            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           />
         </label>
