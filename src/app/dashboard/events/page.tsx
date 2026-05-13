@@ -45,6 +45,26 @@ export default async function DashboardEventsPage() {
       <div className="space-y-3">
         {events.map((event) => {
           const isPast = new Date(event.startDate) < new Date();
+          const badgeClass =
+            event.status === "cancelled"
+              ? "bg-red-50 text-red-700"
+              : event.status === "rejected"
+                ? "bg-red-50 text-red-700"
+                : event.status === "draft"
+                  ? "bg-amber-50 text-amber-700"
+                  : isPast
+                    ? "bg-zinc-100 text-zinc-500"
+                    : "bg-emerald-50 text-emerald-700";
+          const badgeLabel =
+            event.status === "cancelled"
+              ? "Cancellato"
+              : event.status === "rejected"
+                ? "Rifiutato"
+                : event.status === "draft"
+                  ? "Bozza"
+                  : isPast
+                    ? "Passato"
+                    : "Pubblicato";
           return (
             <div
               key={event.id}
@@ -54,10 +74,8 @@ export default async function DashboardEventsPage() {
                 <div className="flex-1 space-y-1">
                   <div className="flex items-center gap-3">
                     <h3 className="text-lg font-semibold text-zinc-950">{event.title}</h3>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      isPast ? "bg-zinc-100 text-zinc-500" : "bg-emerald-50 text-emerald-700"
-                    }`}>
-                      {isPast ? "Passato" : "Attivo"}
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
+                      {badgeLabel}
                     </span>
                   </div>
                   <p className="text-sm text-zinc-600">

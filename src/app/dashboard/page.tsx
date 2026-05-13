@@ -125,7 +125,9 @@ export default async function DashboardPage() {
                           ? isPast ? "Passato" : "Pubblicato"
                           : event.status === "draft"
                             ? "Bozza"
-                            : "Cancellato"}
+                            : event.status === "rejected"
+                              ? "Rifiutato"
+                              : "Cancellato"}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-zinc-600">
