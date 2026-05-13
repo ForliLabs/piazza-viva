@@ -1,13 +1,21 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { useToast } from "@/components/toast";
 
 type TicketFormProps = {
   eventId: string;
   eventTitle: string;
   price: number | null;
+};
+
+type TicketReceipt = {
+  qrCode: string;
+  price: number | null;
+  qrImageUrl?: string;
 };
 
 type FieldErrors = {
@@ -29,6 +37,23 @@ function validate(name: string, email: string) {
   return errors;
 }
 
+async function hydrateTicketReceipt(ticket: TicketReceipt): Promise<TicketReceipt> {
+  try {
+    const qrImageUrl = await QRCode.toDataURL(ticket.qrCode, {
+      margin: 1,
+      width: 224,
+      color: {
+        dark: "#111827",
+        light: "#FFFFFF",
+      },
+    });
+
+    return { ...ticket, qrImageUrl };
+  } catch {
+    return ticket;
+  }
+}
+
 export default function TicketForm({ eventId, eventTitle, price }: TicketFormProps) {
   const router = useRouter();
   const toast = useToast();
@@ -36,7 +61,7 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
   const [email, setEmail] = useState("");
   const [type, setType] = useState<"general" | "student" | "group">("general");
   const [loading, setLoading] = useState(false);
-  const [ticket, setTicket] = useState<{ qrCode: string; price: number | null } | null>(null);
+  const [ticket, setTicket] = useState<TicketReceipt | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -45,11 +70,23 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
       ? Math.round(price * 0.8 * 100) / 100
       : price
     : 0;
+  const selectedTicketLabel =
+    type === "general" ? "Intero" : type === "student" ? "Studente (-20%)" : "Gruppo";
 
   const isValid = useMemo(
     () => Object.keys(validate(name, email)).length === 0,
     [email, name],
   );
+
+  async function handleCopyCode() {
+    if (!ticket) return;
+    try {
+      await navigator.clipboard.writeText(ticket.qrCode);
+      toast.success("Codice biglietto copiato.");
+    } catch {
+      toast.error("Impossibile copiare il codice. Prova manualmente.");
+    }
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -73,7 +110,7 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
         });
         const data = (await response.json()) as {
           checkoutUrl?: string;
-          ticket?: { qrCode: string; price: number | null };
+          ticket?: TicketReceipt;
           error?: string;
         };
         if (!response.ok) {
@@ -87,7 +124,7 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
         }
 
         if (data.ticket) {
-          setTicket(data.ticket);
+          setTicket(await hydrateTicketReceipt(data.ticket));
           toast.success("Biglietto confermato.");
         }
       } else {
@@ -97,13 +134,13 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
           body: JSON.stringify({ action: "create", eventId, name, email, type }),
         });
         const data = (await response.json()) as {
-          ticket?: { qrCode: string; price: number | null };
+          ticket?: TicketReceipt;
           error?: string;
         };
         if (!response.ok || !data.ticket) {
           throw new Error(data.error || "Errore durante la prenotazione.");
         }
-        setTicket(data.ticket);
+        setTicket(await hydrateTicketReceipt(data.ticket));
         toast.success("Posto prenotato con successo.");
       }
     } catch (submissionError) {
@@ -125,14 +162,44 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
         <div className="space-y-2">
           <p className="text-sm font-semibold uppercase tracking-wider text-emerald-700">Prenotazione confermata!</p>
           <h3 className="text-2xl font-semibold text-zinc-950">{eventTitle}</h3>
+          <p className="text-sm text-zinc-600">Biglietto selezionato: {selectedTicketLabel}</p>
         </div>
         <div className="mx-auto w-fit rounded-2xl border-2 border-dashed border-emerald-300 bg-white p-6">
-          <p className="font-mono text-2xl font-bold tracking-widest text-zinc-950">{ticket.qrCode}</p>
-          <p className="mt-2 text-xs text-zinc-500">Mostra questo codice all&apos;ingresso</p>
+          {ticket.qrImageUrl ? (
+            <Image
+              src={ticket.qrImageUrl}
+              alt={`QR code per ${eventTitle}`}
+              width={192}
+              height={192}
+              unoptimized
+              className="mx-auto rounded-xl"
+            />
+          ) : null}
+          <p className="mt-4 font-mono text-sm font-bold tracking-[0.3em] text-zinc-950">{ticket.qrCode}</p>
+          <p className="mt-2 text-xs text-zinc-500">Mostra questo QR o il codice all&apos;ingresso</p>
         </div>
-        <p className="text-sm text-zinc-600">
-          {ticket.price ? `Prezzo: €${ticket.price}` : "Ingresso gratuito"}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={handleCopyCode}
+            className="rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+          >
+            Copia codice
+          </button>
+          <button
+            type="button"
+            onClick={() => setTicket(null)}
+            className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+          >
+            Prenota un altro posto
+          </button>
+        </div>
+        <div className="space-y-1 text-sm text-zinc-600">
+          <p>{ticket.price ? `Prezzo: €${ticket.price}` : "Ingresso gratuito"}</p>
+          {type === "student" ? (
+            <p className="text-xs text-zinc-500">Porta con te un documento studente valido per la verifica all&apos;ingresso.</p>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -204,13 +271,20 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
             </button>
           ))}
         </div>
+        <p className="text-xs leading-6 text-zinc-500">
+          {type === "student"
+            ? "Lo sconto studenti viene verificato lato server e potrà essere richiesto anche all&apos;ingresso."
+            : type === "group"
+              ? "Perfetto per prenotazioni condivise: riceverai comunque un codice univoco da mostrare all&apos;ingresso."
+              : "Seleziona il tipo corretto per vedere subito il totale aggiornato."}
+        </p>
       </div>
 
       <div className="flex flex-col gap-4 border-t border-zinc-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-lg font-semibold text-zinc-950">{displayPrice > 0 ? `€ ${displayPrice}` : "Gratis"}</p>
           <p className="text-xs text-zinc-500">
-            {displayPrice > 0 ? "Pagamento sicuro con Stripe" : "Prenotazione immediata, senza passaggi aggiuntivi"}
+            {displayPrice > 0 ? `Totale ${selectedTicketLabel.toLowerCase()} · pagamento sicuro con Stripe` : "Prenotazione immediata, senza passaggi aggiuntivi"}
           </p>
         </div>
         <button
