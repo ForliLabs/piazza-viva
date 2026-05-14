@@ -81,7 +81,8 @@ export default function BottomNav({ isAuthenticated, userRole }: BottomNavProps)
   const moreActive = moreLinks.some((link) => isActivePath(pathname, link.href));
 
   useEffect(() => {
-    setOpen(false);
+    const timeout = window.setTimeout(() => setOpen(false), 0);
+    return () => window.clearTimeout(timeout);
   }, [pathname]);
 
   useEffect(() => {

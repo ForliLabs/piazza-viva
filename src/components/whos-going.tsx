@@ -47,7 +47,11 @@ export default function WhosGoing({ eventId }: WhosGoingProps) {
   }
 
   useEffect(() => {
-    void fetchAttendees();
+    const timeout = window.setTimeout(() => {
+      void fetchAttendees();
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, [eventId]);
 
   if (loading) {

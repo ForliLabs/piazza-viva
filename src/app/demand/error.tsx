@@ -1,22 +1,18 @@
 "use client";
 
-import RouteErrorState from "@/components/route-error-state";
+import SegmentError from "@/components/segment-error";
 
-export default function DemandError({
-  error,
-  reset,
-}: {
+export default function DemandError(props: {
   error: Error & { digest?: string };
   reset: () => void;
+  unstable_retry?: () => void;
 }) {
   return (
-    <RouteErrorState
+    <SegmentError
+      {...props}
       title="Il demand board non è disponibile"
       description="Le richieste della community non sono raggiungibili in questo momento. Riprova più tardi."
-      digest={error.digest}
-      onRetry={reset}
       homeHref="/events"
-      homeLabel="Esplora gli eventi"
     />
   );
 }

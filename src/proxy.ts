@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-// Edge middleware for security headers and basic rate limiting
+// Edge proxy for security headers and basic request hardening.
 // Note: Full rate limiting is in src/lib/security.ts (applied at route level)
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const response = NextResponse.next();
   const { pathname } = request.nextUrl;
 
@@ -33,7 +33,7 @@ export function middleware(request: NextRequest) {
   response.headers.set("Content-Security-Policy", csp);
 
   // ── CORS for Public API ───────────────────────────────────────────────
-  if (pathname.startsWith("/api/public/") || pathname.startsWith("/api/embed/")) {
+  if (pathname.startsWith("/api/public/") || pathname.startsWith("/api/embed")) {
     const origin = request.headers.get("origin") || "*";
     response.headers.set("Access-Control-Allow-Origin", origin);
     response.headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");

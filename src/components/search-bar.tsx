@@ -69,11 +69,7 @@ export default function SearchBar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    if (selectedIndex >= results.length) {
-      setSelectedIndex(results.length > 0 ? results.length - 1 : -1);
-    }
-  }, [results, selectedIndex]);
+  const activeIndex = results.length === 0 ? -1 : Math.min(selectedIndex, results.length - 1);
 
   const statusText = useMemo(() => {
     if (!query.trim()) {
@@ -125,8 +121,8 @@ export default function SearchBar() {
 
     if (event.key === "Enter") {
       event.preventDefault();
-      if (selectedIndex >= 0 && results[selectedIndex]) {
-        router.push(`/events/${results[selectedIndex].id}`);
+      if (activeIndex >= 0 && results[activeIndex]) {
+        router.push(`/events/${results[activeIndex].id}`);
         closeResults();
       } else {
         handleNavigateToSearch();
@@ -141,8 +137,8 @@ export default function SearchBar() {
   }
 
   const activeDescendant =
-    selectedIndex >= 0 && results[selectedIndex]
-      ? buildOptionId(listboxId, results[selectedIndex].id)
+    activeIndex >= 0 && results[activeIndex]
+      ? buildOptionId(listboxId, results[activeIndex].id)
       : undefined;
 
   return (
@@ -243,12 +239,12 @@ export default function SearchBar() {
                     key={event.id}
                     id={optionId}
                     role="option"
-                    aria-selected={selectedIndex === index}
+                    aria-selected={activeIndex === index}
                     href={`/events/${event.id}`}
                     onClick={closeResults}
                     onMouseEnter={() => setSelectedIndex(index)}
                     className={`flex items-start gap-3 px-4 py-3 transition hover:bg-zinc-50 ${
-                      selectedIndex === index ? "bg-zinc-50" : ""
+                      activeIndex === index ? "bg-zinc-50" : ""
                     }`}
                   >
                     <div className="min-w-0 flex-1">

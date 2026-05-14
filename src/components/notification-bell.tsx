@@ -29,9 +29,12 @@ export default function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
-    return () => clearInterval(interval);
+    const timeout = window.setTimeout(fetchNotifications, 0);
+    const interval = window.setInterval(fetchNotifications, 30000); // Poll every 30s
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearInterval(interval);
+    };
   }, [fetchNotifications]);
 
   async function handleMarkAllRead() {

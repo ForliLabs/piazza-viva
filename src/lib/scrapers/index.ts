@@ -118,7 +118,7 @@ export async function ingestScrapedEvents(events: ScrapedEvent[]) {
 // RSS Feed adapter
 export class RSSAdapter implements SourceAdapter {
   name: string;
-  type: "rss" = "rss";
+  type = "rss" as const;
   private url: string;
 
   constructor(name: string, url: string) {
@@ -214,11 +214,13 @@ export function isFuzzyDuplicate(a: string, b: string, threshold = 0.3): boolean
 }
 
 // Create adapter from source config
-function createAdapter(source: { name: string; type: string; url: string }): SourceAdapter | null {
+async function createAdapter(
+  source: { name: string; type: string; url: string },
+): Promise<SourceAdapter | null> {
   if (source.type === "rss") {
     // Use ForlìToday adapter for forlitoday URLs, generic RSS otherwise
     if (source.url.includes("forlitoday")) {
-      const { ForliTodayAdapter } = require("./forlitoday");
+      const { ForliTodayAdapter } = await import("./forlitoday");
       return new ForliTodayAdapter(source.url);
     }
     return new RSSAdapter(source.name, source.url);
@@ -226,11 +228,11 @@ function createAdapter(source: { name: string; type: string; url: string }): Sou
 
   if (source.type === "web") {
     if (source.url.includes("unibo")) {
-      const { UniversityAdapter } = require("./university");
+      const { UniversityAdapter } = await import("./university");
       return new UniversityAdapter(source.url);
     }
     if (source.url.includes("comune.forli")) {
-      const { MunicipalAdapter } = require("./municipal");
+      const { MunicipalAdapter } = await import("./municipal");
       return new MunicipalAdapter(source.url);
     }
   }
@@ -251,7 +253,7 @@ export async function runAllScrapers() {
 
   for (const source of sources) {
     try {
-      const adapter = createAdapter(source);
+      const adapter = await createAdapter(source);
       if (!adapter) continue;
 
       const events = await adapter.scrape();

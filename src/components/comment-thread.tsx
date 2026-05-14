@@ -47,7 +47,11 @@ export default function CommentThread({ eventId }: CommentThreadProps) {
   }
 
   useEffect(() => {
-    void fetchComments();
+    const timeout = window.setTimeout(() => {
+      void fetchComments();
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, [eventId]);
 
   async function handleSubmit(event: React.FormEvent) {
@@ -95,7 +99,7 @@ export default function CommentThread({ eventId }: CommentThreadProps) {
       <div className="space-y-2">
         <h2 className="text-2xl font-semibold text-zinc-950">Commenti</h2>
         <p className="text-sm text-zinc-600">
-          Chiedi dettagli, organizza il gruppo o racconta cosa ti aspetti dall'evento.
+          Chiedi dettagli, organizza il gruppo o racconta cosa ti aspetti dall&apos;evento.
         </p>
       </div>
 

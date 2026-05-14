@@ -66,7 +66,11 @@ export default function EventActions({ eventId }: { eventId?: string }) {
   }, [eventId, syncState]);
 
   useEffect(() => {
-    void loadAttendance();
+    const timeout = window.setTimeout(() => {
+      void loadAttendance();
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, [loadAttendance]);
 
   const saveAttendance = useCallback(

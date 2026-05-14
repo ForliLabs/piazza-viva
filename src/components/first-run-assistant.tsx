@@ -42,13 +42,11 @@ export default function FirstRunAssistant({ isAuthenticated }: { isAuthenticated
   const [showPicker, setShowPicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const isHiddenRoute =
+    pathname.startsWith("/auth") || pathname.startsWith("/admin") || pathname.startsWith("/dashboard");
+
   useEffect(() => {
-    if (
-      pathname.startsWith("/auth") ||
-      pathname.startsWith("/admin") ||
-      pathname.startsWith("/dashboard")
-    ) {
-      setData(null);
+    if (isHiddenRoute) {
       return;
     }
 
@@ -85,16 +83,22 @@ export default function FirstRunAssistant({ isAuthenticated }: { isAuthenticated
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [isHiddenRoute, pathname]);
 
   useEffect(() => {
-    if (searchParams.get("welcome") === "1") {
+    if (searchParams.get("welcome") !== "1") {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
       setShowPicker(true);
       setDismissed(false);
-    }
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, [searchParams]);
 
-  const guestInterests = useMemo(() => readGuestInterests(), [data]);
+  const guestInterests = useMemo(() => readGuestInterests(), [pathname]);
   const shouldRenderBanner =
     !dismissed &&
     !!data &&
@@ -145,6 +149,10 @@ export default function FirstRunAssistant({ isAuthenticated }: { isAuthenticated
     } finally {
       setSaving(false);
     }
+  }
+
+  if (isHiddenRoute) {
+    return null;
   }
 
   if (!shouldRenderBanner) {

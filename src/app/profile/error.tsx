@@ -1,22 +1,18 @@
 "use client";
 
-import RouteErrorState from "@/components/route-error-state";
+import SegmentError from "@/components/segment-error";
 
-export default function ProfileError({
-  error,
-  reset,
-}: {
+export default function ProfileError(props: {
   error: Error & { digest?: string };
   reset: () => void;
+  unstable_retry?: () => void;
 }) {
   return (
-    <RouteErrorState
+    <SegmentError
+      {...props}
       title="Il profilo non è disponibile"
       description="Non siamo riusciti a caricare il tuo profilo. Riprova per continuare a personalizzare l'esperienza."
-      digest={error.digest}
-      onRetry={reset}
       homeHref="/"
-      homeLabel="Torna alla home"
     />
   );
 }

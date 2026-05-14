@@ -2,6 +2,21 @@ function SkeletonBlock({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-2xl bg-zinc-100 ${className}`} />;
 }
 
+export function HomePageSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-16">
+      <SkeletonBlock className="h-[420px] w-full rounded-[40px]" />
+      <SkeletonBlock className="h-72 w-full rounded-[36px]" />
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-56 w-full rounded-[30px]" />
+        ))}
+      </div>
+      <SkeletonBlock className="h-80 w-full rounded-[36px]" />
+    </div>
+  );
+}
+
 export function EventCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-[28px] border border-zinc-200 bg-white p-5 shadow-sm">
