@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NoCommentsState } from "@/components/empty-states";
 import { useToast } from "@/components/toast";
 
@@ -26,7 +26,7 @@ export default function CommentThread({ eventId }: CommentThreadProps) {
   const [error, setError] = useState<string | null>(null);
   const [commentsError, setCommentsError] = useState<string | null>(null);
 
-  async function fetchComments() {
+  const fetchComments = useCallback(async () => {
     try {
       const response = await fetch(`/api/comments?eventId=${eventId}`);
       if (!response.ok) {
@@ -44,7 +44,7 @@ export default function CommentThread({ eventId }: CommentThreadProps) {
     } finally {
       setLoadingComments(false);
     }
-  }
+  }, [eventId]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -52,7 +52,7 @@ export default function CommentThread({ eventId }: CommentThreadProps) {
     }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [eventId]);
+  }, [fetchComments]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NoAttendeesState } from "@/components/empty-states";
 
 type Attendee = {
@@ -20,7 +20,7 @@ export default function WhosGoing({ eventId }: WhosGoingProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function fetchAttendees() {
+  const fetchAttendees = useCallback(async () => {
     try {
       const response = await fetch(`/api/events/${eventId}/attendees`);
       if (!response.ok) {
@@ -44,7 +44,7 @@ export default function WhosGoing({ eventId }: WhosGoingProps) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [eventId]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -52,7 +52,7 @@ export default function WhosGoing({ eventId }: WhosGoingProps) {
     }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [eventId]);
+  }, [fetchAttendees]);
 
   if (loading) {
     return <div className="h-36 animate-pulse rounded-[28px] bg-zinc-100" />;

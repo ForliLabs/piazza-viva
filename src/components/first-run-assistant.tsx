@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import InterestPicker from "@/components/interest-picker";
 import { useToast } from "@/components/toast";
 import type { EventCategory } from "@/lib/types";
@@ -98,7 +98,7 @@ export default function FirstRunAssistant({ isAuthenticated }: { isAuthenticated
     return () => window.clearTimeout(timeout);
   }, [searchParams]);
 
-  const guestInterests = useMemo(() => readGuestInterests(), [pathname]);
+  const guestInterests = readGuestInterests();
   const shouldRenderBanner =
     !dismissed &&
     !!data &&

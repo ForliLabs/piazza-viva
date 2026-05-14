@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getLocaleFromCookie } from "@/lib/i18n";
 import BottomNav from "@/components/bottom-nav";
 import CitySelector from "@/components/city-selector";
+import CommandPalette from "@/components/command-palette";
 import FirstRunAssistant from "@/components/first-run-assistant";
 import LanguageSwitcher from "@/components/language-switcher";
 import NotificationBell from "@/components/notification-bell";
@@ -95,22 +96,25 @@ export default async function RootLayout({
                   </div>
                 </Link>
 
-                <nav className="hidden items-center gap-2 md:flex" aria-label="Navigazione principale">
-                  <CitySelector />
-                  {navigation.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                  <NotificationBell />
-                  <UserMenu
-                    user={user ? { name: user.name, email: user.email, role: user.role } : null}
-                  />
-                </nav>
+                <div className="flex items-center gap-2">
+                  <CommandPalette isAuthenticated={!!user} userRole={user?.role ?? null} />
+                  <nav className="hidden items-center gap-2 md:flex" aria-label="Navigazione principale">
+                    <CitySelector />
+                    {navigation.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                    <NotificationBell />
+                    <UserMenu
+                      user={user ? { name: user.name, email: user.email, role: user.role } : null}
+                    />
+                  </nav>
+                </div>
               </div>
             </header>
 
