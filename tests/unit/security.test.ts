@@ -11,6 +11,7 @@ import {
   recordFailedLogin,
   recordSuccessfulLogin,
   getClientIP,
+  isSameOriginRequest,
   RATE_LIMITS,
 } from "@/lib/security";
 
@@ -127,6 +128,22 @@ describe("security", () => {
       recordSuccessfulLogin(ip);
       const result = checkBruteForce(ip);
       expect(result.allowed).toBe(true);
+    });
+  });
+
+  describe("request origin checks", () => {
+    it("accepts same-origin requests", () => {
+      const req = new Request("https://piazzaviva.test/api/auth", {
+        headers: { origin: "https://piazzaviva.test" },
+      });
+      expect(isSameOriginRequest(req)).toBe(true);
+    });
+
+    it("rejects cross-origin requests", () => {
+      const req = new Request("https://piazzaviva.test/api/auth", {
+        headers: { origin: "https://evil.example" },
+      });
+      expect(isSameOriginRequest(req)).toBe(false);
     });
   });
 

@@ -24,19 +24,35 @@ describe("validation", () => {
       expect(result.success).toBe(false);
     });
 
-    it("rejects short password", () => {
-      const result = validateAuthInput({ action: "login", email: "test@example.com", password: "12345" });
+    it("rejects missing password", () => {
+      const result = validateAuthInput({ action: "login", email: "test@example.com", password: "" });
       expect(result.success).toBe(false);
     });
 
     it("validates register with all fields", () => {
-      const result = validateAuthInput({ action: "register", email: "test@example.com", password: "password123", name: "Mario Rossi" });
+      const result = validateAuthInput({ action: "register", email: "test@example.com", password: "Password123", name: "Mario Rossi" });
       expect(result.success).toBe(true);
       if (result.success) expect(result.data.name).toBe("Mario Rossi");
     });
 
     it("rejects register without name", () => {
-      const result = validateAuthInput({ action: "register", email: "test@example.com", password: "password123" });
+      const result = validateAuthInput({ action: "register", email: "test@example.com", password: "Password123" });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects weak register passwords", () => {
+      const result = validateAuthInput({ action: "register", email: "test@example.com", password: "password123", name: "Mario Rossi" });
+      expect(result.success).toBe(false);
+    });
+
+    it("accepts organizer registration role", () => {
+      const result = validateAuthInput({ action: "register", email: "org@example.com", password: "Password123", name: "Team Viva", role: "organizer" });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.role).toBe("organizer");
+    });
+
+    it("rejects privileged registration roles", () => {
+      const result = validateAuthInput({ action: "register", email: "admin@example.com", password: "Password123", name: "Admin", role: "admin" });
       expect(result.success).toBe(false);
     });
 

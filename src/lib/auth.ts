@@ -11,6 +11,7 @@
  */
 
 import { prisma } from "@/lib/db";
+import { isStrongPassword, getPasswordPolicyMessage } from "@/lib/password-policy";
 import { cookies } from "next/headers";
 import crypto from "crypto";
 
@@ -19,6 +20,8 @@ const SESSION_COOKIE = "pv_session";
 
 /** Session duration in milliseconds (30 days). */
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
+const SESSION_REFRESH_WINDOW = 7 * 24 * 60 * 60 * 1000; // 7 days
+const MAX_ACTIVE_SESSIONS = 5;
 
 /**
  * Hash a password using PBKDF2 with the given salt.
@@ -79,6 +82,19 @@ export async function createSession(userId: string) {
     data: { userId, token, expiresAt },
   });
 
+  const overflowSessions = await prisma.session.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: "desc" }],
+    skip: MAX_ACTIVE_SESSIONS,
+    select: { id: true },
+  });
+
+  if (overflowSessions.length > 0) {
+    await prisma.session.deleteMany({
+      where: { id: { in: overflowSessions.map((session) => session.id) } },
+    });
+  }
+
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -111,7 +127,23 @@ export async function getCurrentUser() {
       if (session) {
         await prisma.session.delete({ where: { id: session.id } });
       }
+      cookieStore.delete(SESSION_COOKIE);
       return null;
+    }
+
+    if (session.expiresAt.getTime() - Date.now() <= SESSION_REFRESH_WINDOW) {
+      const refreshedExpiry = new Date(Date.now() + SESSION_MAX_AGE);
+      await prisma.session.update({
+        where: { id: session.id },
+        data: { expiresAt: refreshedExpiry },
+      });
+      cookieStore.set(SESSION_COOKIE, token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: SESSION_MAX_AGE / 1000,
+        path: "/",
+      });
     }
 
     return session.user;
@@ -138,24 +170,30 @@ export async function logout() {
  * Register a new user account with email/password authentication.
  * Automatically creates a session on success.
  * @param email - The user's email address (must be unique).
- * @param password - The plaintext password (min 6 characters).
+ * @param password - The plaintext password.
  * @param name - The user's display name.
+ * @param role - The requested user role.
  * @returns The created user record.
- * @throws {Error} If email already exists or password is too short.
+ * @throws {Error} If email already exists or password is too weak.
  */
-export async function registerUser(email: string, password: string, name: string) {
+export async function registerUser(
+  email: string,
+  password: string,
+  name: string,
+  role: "user" | "organizer" = "user",
+) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     throw new Error("Esiste già un account con questa email.");
   }
 
-  if (password.length < 6) {
-    throw new Error("La password deve avere almeno 6 caratteri.");
+  if (!isStrongPassword(password)) {
+    throw new Error(getPasswordPolicyMessage(password));
   }
 
   const passwordHash = createPasswordHash(password);
   const user = await prisma.user.create({
-    data: { email, name, passwordHash },
+    data: { email, name, passwordHash, role },
   });
 
   await createSession(user.id);

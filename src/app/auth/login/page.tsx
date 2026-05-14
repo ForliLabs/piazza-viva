@@ -17,8 +17,8 @@ function validate(email: string, password: string): FieldErrors {
     errors.email = "Inserisci l'email usata in fase di registrazione.";
   }
 
-  if (password.length < 6) {
-    errors.password = "La password deve avere almeno 6 caratteri.";
+  if (!password) {
+    errors.password = "Inserisci la password del tuo account.";
   }
 
   return errors;
@@ -113,6 +113,8 @@ export default function LoginPage() {
                 setFieldErrors((current) => ({ ...current, email: undefined }));
               }}
               required
+              autoComplete="email"
+              autoCapitalize="none"
               aria-invalid={!!fieldErrors.email}
               aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
               className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
@@ -136,7 +138,7 @@ export default function LoginPage() {
                 setFieldErrors((current) => ({ ...current, password: undefined }));
               }}
               required
-              minLength={6}
+              autoComplete="current-password"
               aria-invalid={!!fieldErrors.password}
               aria-describedby={fieldErrors.password ? "login-password-error" : "login-password-help"}
               className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"

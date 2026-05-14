@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Iteration 3] - 2026-05-15
+
+### Added
+- Shared password policy helpers with UI-friendly rule states and unit coverage.
+- Same-origin request validation tests for sensitive API mutations.
+
+### Changed
+- Hardened auth and profile API routes with origin checks, safer input handling, and stricter registration validation.
+- Upgraded registration with organizer-role onboarding, stronger password guidance, and secure autocomplete defaults.
+- Added session refresh and active-session capping to improve long-lived auth safety.
+
 ## [Iteration 2] - 2026-05-15
 
 ### Added
