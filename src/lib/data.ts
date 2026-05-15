@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { EventModel as PrismaEvent } from "@/generated/prisma/models";
+import { tokenizeQuery, scoreEvent } from "@/lib/search";
 import {
   categoryMeta,
   getCategoryMeta,
@@ -362,8 +363,10 @@ function shouldSeedDemoEvents() {
   return process.env.ALLOW_DEMO_SEED === "true" || process.env.NODE_ENV !== "production";
 }
 
+let _seeded = false;
+
 async function ensureSeeded() {
-  if (!shouldSeedDemoEvents()) {
+  if (_seeded || !shouldSeedDemoEvents()) {
     return;
   }
 
@@ -390,6 +393,7 @@ async function ensureSeeded() {
       })),
     });
   }
+  _seeded = true;
 }
 
 export async function getAllEvents(): Promise<EventRecord[]> {
@@ -405,8 +409,13 @@ export async function searchEvents(query: string, limit = 20): Promise<EventReco
   await ensureSeeded();
   if (!query || query.trim().length === 0) return [];
 
+  const tokens = tokenizeQuery(query);
+  if (tokens.length === 0) return [];
+
+  // Broaden candidate matching: fetch all published events and score locally
+  // For a larger dataset, we could pre-filter with an OR query on each token
   const q = query.trim().toLowerCase();
-  const events = await prisma.event.findMany({
+  const candidates = await prisma.event.findMany({
     where: {
       status: "published",
       OR: [
@@ -416,12 +425,26 @@ export async function searchEvents(query: string, limit = 20): Promise<EventReco
         { organizer: { contains: q } },
         { address: { contains: q } },
         { city: { contains: q } },
+        // Also match individual tokens for broader recall
+        ...tokens.flatMap((token) => [
+          { title: { contains: token } },
+          { venue: { contains: token } },
+          { city: { contains: token } },
+        ]),
       ],
     },
     orderBy: { startDate: "asc" },
-    take: limit,
+    take: limit * 3,
   });
-  return events.map(prismaEventToRecord);
+
+  const records = candidates.map(prismaEventToRecord);
+  const scored = records
+    .map((event) => ({ event, score: scoreEvent(event, tokens) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+
+  return scored.map(({ event }) => event);
 }
 
 export async function getFeaturedEvents(limit = 6): Promise<EventRecord[]> {
@@ -466,7 +489,7 @@ export async function getRelatedEvents(id: string, category: EventCategory, limi
   return [...sameCategory, ...fallback].map(prismaEventToRecord);
 }
 
-export type EventDateFilter = "oggi" | "settimana" | "mese" | "tutti";
+export type EventDateFilter = "oggi" | "settimana" | "weekend" | "mese" | "tutti";
 
 function isSameDay(first: Date, second: Date) {
   return (
@@ -474,6 +497,42 @@ function isSameDay(first: Date, second: Date) {
     first.getMonth() === second.getMonth() &&
     first.getDate() === second.getDate()
   );
+}
+
+/**
+ * Compute the weekend window: next Friday 18:00 → Sunday 23:59.
+ * If today is already Fri (after 18:00), Sat, or Sun, use the current weekend.
+ */
+export function getWeekendRange(now: Date = new Date()): { start: Date; end: Date } {
+  const day = now.getDay(); // 0=Sun, 5=Fri, 6=Sat
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  let fridayOffset: number;
+  const isFridayEvening = day === 5 && now.getHours() >= 18;
+
+  if (isFridayEvening || day === 6) {
+    // Current weekend: Friday is today or yesterday
+    fridayOffset = day === 5 ? 0 : -1;
+  } else if (day === 0) {
+    // Sunday — current weekend, Friday was 2 days ago
+    fridayOffset = -2;
+  } else {
+    // Mon-Thu or Fri before 18:00: next Friday
+    fridayOffset = ((5 - day + 7) % 7) || 7;
+    if (day === 5 && !isFridayEvening) fridayOffset = 0;
+  }
+
+  const friday = new Date(today);
+  friday.setDate(today.getDate() + fridayOffset);
+  const start = new Date(friday);
+  start.setHours(18, 0, 0, 0);
+
+  const sunday = new Date(friday);
+  sunday.setDate(friday.getDate() + 2);
+  const end = new Date(sunday);
+  end.setHours(23, 59, 59, 999);
+
+  return { start, end };
 }
 
 export function filterEvents(
@@ -490,17 +549,28 @@ export function filterEvents(
     const eventDate = new Date(event.startDate);
     const matchesCategory = category === "tutti" || event.category === category;
 
-    let matchesDate = true;
-    if (dateFilter === "oggi") {
-      matchesDate = isSameDay(eventDate, now);
-    }
-    if (dateFilter === "settimana") {
-      matchesDate = eventDate >= startOfToday && eventDate < endOfWeek;
-    }
-    if (dateFilter === "mese") {
-      matchesDate =
-        eventDate.getFullYear() === now.getFullYear() &&
-        eventDate.getMonth() === now.getMonth();
+    let matchesDate: boolean;
+    switch (dateFilter) {
+      case "oggi":
+        matchesDate = isSameDay(eventDate, now);
+        break;
+      case "settimana":
+        matchesDate = eventDate >= startOfToday && eventDate < endOfWeek;
+        break;
+      case "mese":
+        matchesDate =
+          eventDate.getFullYear() === now.getFullYear() &&
+          eventDate.getMonth() === now.getMonth();
+        break;
+      case "weekend": {
+        const { start, end } = getWeekendRange(now);
+        matchesDate = eventDate >= start && eventDate <= end;
+        break;
+      }
+      case "tutti":
+      default:
+        matchesDate = true;
+        break;
     }
 
     return matchesCategory && matchesDate;
@@ -520,11 +590,75 @@ export function normalizeCategory(value: string | undefined) {
 }
 
 export function normalizeDateFilter(value: string | undefined): EventDateFilter {
-  if (value === "oggi" || value === "settimana" || value === "mese") {
+  if (value === "oggi" || value === "settimana" || value === "weekend" || value === "mese") {
     return value;
   }
 
   return "tutti";
+}
+
+export async function getWeekendEvents(limit = 6): Promise<EventRecord[]> {
+  const allEvents = await getAllEvents();
+  const { start, end } = getWeekendRange();
+  return allEvents
+    .filter((e) => {
+      const d = new Date(e.startDate);
+      return d >= start && d <= end;
+    })
+    .slice(0, limit);
+}
+
+export function getEventCounts(
+  events: EventRecord[],
+  dateFilter: EventDateFilter = "tutti",
+): Record<EventCategory | "tutti", number> {
+  const counts = { tutti: 0 } as Record<EventCategory | "tutti", number>;
+  for (const key of Object.keys(categoryMeta)) {
+    counts[key as EventCategory] = 0;
+  }
+
+  const filtered = filterEvents(events, "tutti", dateFilter);
+  counts.tutti = filtered.length;
+  for (const event of filtered) {
+    counts[event.category] = (counts[event.category] || 0) + 1;
+  }
+
+  return counts;
+}
+
+export function getDateFilterCounts(
+  events: EventRecord[],
+  category: EventCategory | "tutti" = "tutti",
+): Record<EventDateFilter, number> {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endOfWeek = new Date(startOfToday);
+  endOfWeek.setDate(startOfToday.getDate() + 7);
+  const { start: weekendStart, end: weekendEnd } = getWeekendRange(now);
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+
+  const counts: Record<EventDateFilter, number> = {
+    oggi: 0,
+    settimana: 0,
+    weekend: 0,
+    mese: 0,
+    tutti: 0,
+  };
+
+  for (const event of events) {
+    if (category !== "tutti" && event.category !== category) continue;
+
+    const eventDate = new Date(event.startDate);
+    counts.tutti++;
+
+    if (isSameDay(eventDate, now)) counts.oggi++;
+    if (eventDate >= startOfToday && eventDate < endOfWeek) counts.settimana++;
+    if (eventDate >= weekendStart && eventDate <= weekendEnd) counts.weekend++;
+    if (eventDate.getFullYear() === currentYear && eventDate.getMonth() === currentMonth) counts.mese++;
+  }
+
+  return counts;
 }
 
 export async function createEvent(input: CreateEventInput) {
@@ -599,6 +733,28 @@ export async function createEvent(input: CreateEventInput) {
 }
 
 export async function updateEvent(id: string, updates: Partial<CreateEventInput>) {
+  // Validate provided fields consistently with createEvent rules
+  if (updates.title !== undefined) {
+    const title = updates.title.trim();
+    if (title.length < 4) throw new Error("Inserisci un titolo di almeno 4 caratteri.");
+  }
+  if (updates.description !== undefined) {
+    const desc = updates.description.trim();
+    if (desc.length < 20) throw new Error("La descrizione deve avere almeno 20 caratteri.");
+  }
+  if (updates.venue !== undefined && !updates.venue.trim()) {
+    throw new Error("Inserisci il luogo dell'evento.");
+  }
+  if (updates.address !== undefined && !updates.address.trim()) {
+    throw new Error("Inserisci un indirizzo o un punto di ritrovo.");
+  }
+  if (updates.category !== undefined && !validateCategory(updates.category)) {
+    throw new Error("Seleziona una categoria valida.");
+  }
+  if (updates.price !== undefined && updates.price !== null && updates.price < 0) {
+    throw new Error("Il prezzo non può essere negativo.");
+  }
+
   const data: Record<string, unknown> = {};
   if (updates.title !== undefined) data.title = updates.title.trim();
   if (updates.description !== undefined) data.description = updates.description.trim();
@@ -662,13 +818,7 @@ export async function createEventSeries(
 
   const events = await Promise.all(
     instances.map(async (inst, i) => {
-      const baseId = input.title
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 40);
+      const baseId = slugify(input.title).slice(0, 40) || "evento";
       const id = `${baseId}-${seriesId}-${i}`;
 
       return prisma.event.create({

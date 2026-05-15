@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { getCategoryFallbackImage } from "@/lib/category-images";
 import {
   formatEventCardDate,
   formatPrice,
@@ -18,6 +19,7 @@ export default function EventCard({
   showDescription = false,
 }: EventCardProps) {
   const category = getCategoryMeta(event.category);
+  const displayImage = event.imageUrl || getCategoryFallbackImage(event.category, event.id);
 
   return (
     <Link
@@ -27,26 +29,26 @@ export default function EventCard({
       <div
         className={`flex h-40 flex-col justify-between bg-gradient-to-br p-5 text-white ${category.gradient}`}
       >
-        {event.imageUrl ? (
-          <div className="absolute inset-0 h-40">
-            <div className="relative h-full w-full">
-              <Image
-                src={event.imageUrl}
-                alt={event.title}
-                fill
-                sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                className="rounded-t-[28px] object-cover"
-              />
-            </div>
-            <div className="absolute inset-0 rounded-t-[28px] bg-black/30" />
+        <div className="absolute inset-0 h-40">
+          <div className="relative h-full w-full">
+            <Image
+              src={displayImage}
+              alt={event.title}
+              fill
+              sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+              className="rounded-t-[28px] object-cover"
+            />
           </div>
-        ) : null}
+          {event.imageUrl ? (
+            <div className="absolute inset-0 rounded-t-[28px] bg-black/30" />
+          ) : null}
+        </div>
         <span className="relative z-10 w-fit rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] backdrop-blur-sm">
           PiazzaViva
         </span>
         <div className="relative z-10">
-          <p className="text-sm font-medium text-white/80">{event.venue}</p>
-          <p className="mt-1 max-w-xs text-lg font-semibold leading-tight">
+          <p className="text-xs text-white/60">{event.venue}</p>
+          <p className="mt-0.5 max-w-xs text-sm leading-tight text-white/80">
             {event.image}
           </p>
         </div>

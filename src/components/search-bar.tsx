@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { getCategoryMeta, formatEventCardDate, type EventRecord } from "@/lib/types";
+import { tokenizeQuery, highlightMatches } from "@/lib/search";
 
 function buildOptionId(listboxId: string, eventId: string) {
   return `${listboxId}-option-${eventId}`;
@@ -101,7 +102,15 @@ export default function SearchBar() {
     if (!trimmedQuery) {
       return;
     }
-    router.push(`/events?q=${encodeURIComponent(trimmedQuery)}`);
+    // Preserve existing filter params from current URL
+    const currentParams = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams();
+    params.set("q", trimmedQuery);
+    const category = currentParams.get("category");
+    if (category) params.set("category", category);
+    const date = currentParams.get("date");
+    if (date) params.set("date", date);
+    router.push(`/events?${params.toString()}`);
     closeResults();
   }
 
@@ -233,6 +242,7 @@ export default function SearchBar() {
               {results.map((event, index) => {
                 const category = getCategoryMeta(event.category);
                 const optionId = buildOptionId(listboxId, event.id);
+                const tokens = tokenizeQuery(query);
 
                 return (
                   <Link
@@ -248,7 +258,10 @@ export default function SearchBar() {
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-zinc-950">{event.title}</p>
+                      <p
+                        className="truncate text-sm font-semibold text-zinc-950 [&_mark]:bg-rose-100 [&_mark]:text-rose-900 [&_mark]:rounded-sm [&_mark]:px-0.5"
+                        dangerouslySetInnerHTML={{ __html: highlightMatches(event.title, tokens) }}
+                      />
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${category.badge}`}>
                           {category.label}
@@ -257,7 +270,10 @@ export default function SearchBar() {
                           {formatEventCardDate(event.startDate)}
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-xs text-zinc-500">{event.venue}</p>
+                      <p
+                        className="mt-1 truncate text-xs text-zinc-500 [&_mark]:bg-rose-100 [&_mark]:text-rose-700 [&_mark]:rounded-sm [&_mark]:px-0.5"
+                        dangerouslySetInnerHTML={{ __html: highlightMatches(event.venue, tokens) }}
+                      />
                     </div>
                   </Link>
                 );

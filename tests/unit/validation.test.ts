@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   validateAuthInput,
   validateEventInput,
+  validateEventUpdateInput,
   validateCheckoutInput,
   validateCommentInput,
   validateSearchQuery,
@@ -255,6 +256,96 @@ describe("validation", () => {
     it("rejects path traversal", () => {
       expect(validateId("../etc/passwd").success).toBe(false);
       expect(validateId("id/../../secret").success).toBe(false);
+    });
+  });
+
+  describe("validateEventUpdateInput", () => {
+    it("validates partial update with only title", () => {
+      const result = validateEventUpdateInput({ title: "Nuovo titolo" });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.title).toBe("Nuovo titolo");
+    });
+
+    it("validates empty body (no fields to update)", () => {
+      const result = validateEventUpdateInput({});
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects empty title when provided", () => {
+      const result = validateEventUpdateInput({ title: "" });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects title over 200 chars when provided", () => {
+      const result = validateEventUpdateInput({ title: "a".repeat(201) });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects empty description when provided", () => {
+      const result = validateEventUpdateInput({ description: "" });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects description over 5000 chars", () => {
+      const result = validateEventUpdateInput({ description: "a".repeat(5001) });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects invalid category", () => {
+      const result = validateEventUpdateInput({ category: "invalid" });
+      expect(result.success).toBe(false);
+    });
+
+    it("accepts valid category", () => {
+      const result = validateEventUpdateInput({ category: "musica" });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.category).toBe("musica");
+    });
+
+    it("rejects negative price", () => {
+      const result = validateEventUpdateInput({ price: -5 });
+      expect(result.success).toBe(false);
+    });
+
+    it("accepts null price", () => {
+      const result = validateEventUpdateInput({ price: null });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.price).toBeNull();
+    });
+
+    it("rejects invalid capacity", () => {
+      const result = validateEventUpdateInput({ capacity: 0 });
+      expect(result.success).toBe(false);
+    });
+
+    it("collects multiple errors", () => {
+      const result = validateEventUpdateInput({ title: "", category: "invalid", price: -1 });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error).toContain("Titolo");
+        expect(result.error).toContain("Categoria");
+        expect(result.error).toContain("Prezzo");
+      }
+    });
+
+    it("rejects invalid startDate", () => {
+      const result = validateEventUpdateInput({ startDate: "not-a-date" });
+      expect(result.success).toBe(false);
+    });
+
+    it("accepts valid startDate", () => {
+      const result = validateEventUpdateInput({ startDate: "2025-07-15T18:00:00Z" });
+      expect(result.success).toBe(true);
+    });
+
+    it("does not require fields that are absent in the partial update", () => {
+      // Only updating price should not require title, description, etc.
+      const result = validateEventUpdateInput({ price: 15 });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.price).toBe(15);
+        expect(result.data.title).toBeUndefined();
+      }
     });
   });
 });

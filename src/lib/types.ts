@@ -229,3 +229,38 @@ export function formatPrice(price: number | null) {
 
   return `€ ${price.toFixed(Number.isInteger(price) ? 0 : 2)}`;
 }
+
+const italianDays = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+
+/**
+ * Return a human-friendly Italian relative day label for an event date.
+ *
+ * Examples: "Oggi pomeriggio", "Domani sera", "Sabato", "Tra 3 giorni".
+ * @param dateStr - ISO date string of the event.
+ * @param now - Reference "now" date (defaults to `new Date()`).
+ */
+export function formatRelativeDay(dateStr: string, now: Date = new Date()): string {
+  const date = new Date(dateStr);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const eventDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffMs = eventDay.getTime() - today.getTime();
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+  const hour = date.getHours();
+  const timeOfDay = hour < 12 ? "mattina" : hour < 18 ? "pomeriggio" : "sera";
+
+  if (diffDays === 0) {
+    return `Oggi ${timeOfDay}`;
+  }
+  if (diffDays === 1) {
+    return `Domani ${timeOfDay}`;
+  }
+  if (diffDays >= 2 && diffDays <= 6) {
+    return italianDays[date.getDay()];
+  }
+  if (diffDays > 6) {
+    return `Tra ${diffDays} giorni`;
+  }
+  // Past events
+  return italianDays[date.getDay()];
+}

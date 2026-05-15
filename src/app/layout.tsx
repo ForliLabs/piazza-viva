@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getLocaleFromCookie } from "@/lib/i18n";
+import BackToTop from "@/components/back-to-top";
 import BottomNav from "@/components/bottom-nav";
 import CitySelector from "@/components/city-selector";
 import LanguageSwitcher from "@/components/language-switcher";
@@ -96,7 +97,7 @@ export default async function RootLayout({
 
                 <div className="flex items-center gap-2">
                   <HeaderPerformanceWidgets isAuthenticated={!!user} userRole={user?.role ?? null} />
-                  <nav className="hidden items-center gap-2 md:flex" aria-label="Navigazione principale">
+                  <nav className="hidden items-center gap-2 lg:flex" aria-label="Navigazione principale">
                     <CitySelector />
                     {navigation.map((item) => (
                       <Link
@@ -115,11 +116,12 @@ export default async function RootLayout({
               </div>
             </header>
 
-            <main id="main-content" className="flex-1 pb-20 md:pb-0" role="main">
+            <main id="main-content" className="flex-1 pb-20 lg:pb-0" role="main">
               {children}
             </main>
 
             <BottomNav isAuthenticated={!!user} userRole={user?.role ?? null} />
+            <BackToTop />
 
             <footer className="border-t border-zinc-200 bg-white" role="contentinfo">
               <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-8">

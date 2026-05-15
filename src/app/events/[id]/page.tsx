@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 
 import EventActions from "@/components/event-actions";
 import EventCard from "@/components/event-card";
+import EventDetailMap from "@/components/event-detail-map";
+import EventHeroImage from "@/components/event-hero-image";
 import TicketForm from "@/components/ticket-form";
 import ShareButtons from "@/components/share-buttons";
 import LiveEventStatus from "@/components/live-event-status";
@@ -13,6 +15,7 @@ import AddToCalendar from "@/components/add-to-calendar";
 import FollowButton from "@/components/follow-button";
 import { EventJsonLd, BreadcrumbJsonLd } from "@/components/json-ld";
 import { getCurrentUser } from "@/lib/auth";
+import { getCategoryFallbackImage } from "@/lib/category-images";
 import { isFollowing } from "@/lib/social";
 import {
   formatEventSchedule,
@@ -98,6 +101,17 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             <h1 className="text-4xl font-semibold tracking-tight text-zinc-950 sm:text-5xl">
               {event.title}
             </h1>
+
+            {/* Mobile-only: image preview early for context */}
+            <EventHeroImage
+              imageUrl={event.imageUrl}
+              fallbackImage={getCategoryFallbackImage(event.category, event.id)}
+              imageAlt={event.image}
+              gradient={category.gradient}
+              sizes="100vw"
+              variant="mobile"
+            />
+
             <div className="grid gap-4 text-sm text-zinc-600 sm:grid-cols-2">
               <div className="rounded-[24px] bg-zinc-50 p-4">
                 <p className="font-semibold text-zinc-950">Quando</p>
@@ -110,6 +124,18 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   <br />
                   {event.address}, {event.city}
                 </p>
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${event.address}, ${event.city}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:text-rose-800"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                  </svg>
+                  Indicazioni stradali
+                </a>
               </div>
             </div>
           </div>
@@ -188,7 +214,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             <WhosGoing eventId={event.id} />
             <CommentThread eventId={event.id} />
             <div className="rounded-[28px] border border-zinc-200 bg-zinc-50 p-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">City cultural memory</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">Memoria culturale della città</p>
               <h3 className="mt-3 text-xl font-semibold text-zinc-950">Archivio narrativo dell&apos;evento</h3>
               <p className="mt-2 text-sm leading-6 text-zinc-600">
                 {isPastEvent
@@ -203,15 +229,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         </div>
 
         <aside className="space-y-6">
-          <div
-            className={`rounded-[36px] bg-gradient-to-br p-8 text-white shadow-lg ${category.gradient}`}
-          >
-            <p className="text-sm uppercase tracking-[0.3em] text-white/70">Atmosfera</p>
-            <p className="mt-4 text-3xl font-semibold leading-tight">{event.image}</p>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-white/80">
-              Un&apos;anteprima visiva per immaginare il momento prima ancora di arrivare sul posto.
-            </p>
-          </div>
+          <EventHeroImage
+            imageUrl={event.imageUrl}
+            fallbackImage={getCategoryFallbackImage(event.category, event.id)}
+            imageAlt={event.image}
+            gradient={category.gradient}
+            sizes="(max-width: 1024px) 100vw, 40vw"
+            variant="desktop"
+          />
 
           <div className="rounded-[36px] border border-zinc-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
@@ -224,18 +249,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                 </h2>
               </div>
             </div>
-            <div className="mt-5 rounded-[28px] border border-dashed border-zinc-300 bg-zinc-50 p-6">
-              <div className="flex min-h-56 items-end rounded-[24px] bg-[radial-gradient(circle_at_top,_#fecdd3,_#f4f4f5_55%)] p-5">
-                <div className="rounded-[20px] bg-white/85 p-4 shadow-sm backdrop-blur">
-                  <p className="text-sm font-semibold text-zinc-950">{event.venue}</p>
-                  <p className="mt-2 text-sm leading-6 text-zinc-600">
-                    {event.address}, {event.city}
-                  </p>
-                  <p className="mt-2 text-xs uppercase tracking-[0.2em] text-zinc-500">
-                    Posizione indicativa {event.latitude.toFixed(3)}, {event.longitude.toFixed(3)}
-                  </p>
-                </div>
-              </div>
+            <div className="mt-5">
+              <EventDetailMap
+                latitude={event.latitude}
+                longitude={event.longitude}
+                venueName={event.venue}
+                address={event.address}
+                city={event.city}
+              />
             </div>
           </div>
 

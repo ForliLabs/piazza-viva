@@ -107,7 +107,7 @@ export default function BottomNav({ isAuthenticated, userRole }: BottomNavProps)
   return (
     <>
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-200 bg-white/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-200 bg-white/95 backdrop-blur-md lg:hidden"
         aria-label="Navigazione mobile"
       >
         <div className="grid grid-cols-5 items-center gap-1 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5">
@@ -151,11 +151,11 @@ export default function BottomNav({ isAuthenticated, userRole }: BottomNavProps)
         <>
           <button
             type="button"
-            className="fixed inset-0 z-50 bg-zinc-950/40 md:hidden"
+            className="fixed inset-0 z-50 bg-zinc-950/40 lg:hidden"
             onClick={() => setOpen(false)}
             aria-label="Chiudi menu mobile"
           />
-          <div className="fixed inset-x-0 bottom-0 z-[60] rounded-t-[32px] border border-zinc-200 bg-white p-6 shadow-2xl md:hidden" role="dialog" aria-modal="true" id="mobile-more-menu" aria-label="Altre destinazioni">
+          <div className="fixed inset-x-0 bottom-0 z-[60] rounded-t-[32px] border border-zinc-200 bg-white p-6 shadow-2xl lg:hidden" role="dialog" aria-modal="true" id="mobile-more-menu" aria-label="Altre destinazioni">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">Navigazione completa</p>
@@ -167,7 +167,9 @@ export default function BottomNav({ isAuthenticated, userRole }: BottomNavProps)
                 className="rounded-full border border-zinc-200 p-2 text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-800"
                 aria-label="Chiudi"
               >
-                ✕
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
             <div className="mt-5 rounded-[24px] bg-zinc-50 p-4">

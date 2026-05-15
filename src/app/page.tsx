@@ -5,7 +5,7 @@ import EventCard from "@/components/event-card";
 import RecommendedEvents from "@/components/recommended-events";
 import { WebsiteJsonLd } from "@/components/json-ld";
 import { getCurrentUser } from "@/lib/auth";
-import { categoryMeta, getFeaturedEvents } from "@/lib/data";
+import { categoryMeta, getFeaturedEvents, getWeekendEvents, getAllEvents, getEventCounts, filterEvents } from "@/lib/data";
 import { generateDigest } from "@/lib/digest";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +20,16 @@ const showcaseCategories = [
 ] as const;
 
 export default async function Home() {
-  const [featuredEvents, digest, user] = await Promise.all([
+  const [featuredEvents, digest, user, weekendEvents, allEvents] = await Promise.all([
     getFeaturedEvents(6),
     generateDigest(),
     getCurrentUser(),
+    getWeekendEvents(6),
+    getAllEvents(),
   ]);
 
+  const categoryCounts = getEventCounts(allEvents);
+  const todayCount = filterEvents(allEvents, "tutti", "oggi").length;
   const onboardingHref = user ? "/profile" : "/auth/register";
 
   return (
@@ -69,7 +73,7 @@ export default async function Home() {
         <div className="grid gap-4 rounded-[32px] bg-white/5 p-5 backdrop-blur">
           <div className="rounded-[28px] border border-white/10 bg-white/8 p-5">
             <p className="text-sm text-white/70">In arrivo oggi</p>
-            <p className="mt-2 text-3xl font-semibold">{featuredEvents.length}+ idee</p>
+            <p className="mt-2 text-3xl font-semibold">{todayCount} {todayCount === 1 ? "evento" : "eventi"}</p>
             <p className="mt-3 text-sm leading-6 text-white/75">
               Concerti, mercati, mostre e appuntamenti universitari già pronti da vivere tra centro storico, campus e quartieri.
             </p>
@@ -154,22 +158,29 @@ export default async function Home() {
 
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {showcaseCategories.map((category) => (
-            <article
+            <Link
               key={category}
-              className="rounded-[30px] border border-zinc-200 bg-white p-6 shadow-sm"
+              href={`/events?category=${category}`}
+              className="group rounded-[30px] border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg hover:border-zinc-300"
             >
               <div
                 className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${categoryMeta[category].badge}`}
               >
                 {categoryMeta[category].label}
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-zinc-950">
+              <h3 className="mt-4 text-xl font-semibold text-zinc-950 transition group-hover:text-rose-700">
                 {categoryMeta[category].label}
               </h3>
               <p className="mt-3 text-sm leading-6 text-zinc-600">
                 {categoryMeta[category].description}
               </p>
-            </article>
+              <p className="mt-2 text-xs font-semibold text-zinc-400">
+                {categoryCounts[category] ?? 0} eventi in arrivo
+              </p>
+              <p className="mt-3 text-sm font-semibold text-rose-700 transition group-hover:translate-x-1">
+                Esplora →
+              </p>
+            </Link>
           ))}
         </div>
       </section>
@@ -196,6 +207,29 @@ export default async function Home() {
           />
         ) : null}
       </section>
+
+      {weekendEvents.length > 0 && (
+        <section className="space-y-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-3">
+              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
+                Questo Weekend
+              </p>
+              <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
+                Cosa fare nel fine settimana
+              </h2>
+            </div>
+            <Link href="/events?date=weekend" className="text-sm font-semibold text-rose-700">
+              Tutti gli eventi del weekend →
+            </Link>
+          </div>
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {weekendEvents.map((event) => (
+              <EventCard key={event.id} event={event} showDescription />
+            ))}
+          </div>
+        </section>
+      )}
 
       <RecommendedEvents />
 
@@ -235,7 +269,7 @@ export default async function Home() {
             href="/events"
             className="inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
           >
-            Esplora /events
+            Esplora tutti gli eventi
           </Link>
         </div>
       </section>

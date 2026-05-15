@@ -3,9 +3,12 @@ import Link from "next/link";
 import { NoEventsState, NoSearchResultsState } from "@/components/empty-states";
 import EventCard from "@/components/event-card";
 import SearchBar from "@/components/search-bar";
+import MapWrapper from "@/components/map-wrapper";
 import {
   filterEvents,
   getAllEvents,
+  getEventCounts,
+  getDateFilterCounts,
   normalizeCategory,
   normalizeDateFilter,
   searchEvents,
@@ -17,6 +20,7 @@ type EventsPageProps = {
     category?: string | string[];
     date?: string | string[];
     q?: string | string[];
+    view?: string | string[];
   }>;
 };
 
@@ -32,6 +36,7 @@ const categoryTabs: Array<{ label: string; value: EventCategory | "tutti" }> = [
 const dateTabs = [
   { label: "Oggi", value: "oggi" },
   { label: "Questa settimana", value: "settimana" },
+  { label: "Weekend", value: "weekend" },
   { label: "Questo mese", value: "mese" },
 ] as const;
 
@@ -39,7 +44,7 @@ function readSingleParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined;
 }
 
-function buildHref(category: string, date: string) {
+function buildHref(category: string, date: string, view?: string) {
   const params = new URLSearchParams();
 
   if (category !== "tutti") {
@@ -48,6 +53,10 @@ function buildHref(category: string, date: string) {
 
   if (date !== "tutti") {
     params.set("date", date);
+  }
+
+  if (view && view !== "list") {
+    params.set("view", view);
   }
 
   const query = params.toString();
@@ -59,10 +68,15 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
   const selectedCategory = normalizeCategory(readSingleParam(query.category));
   const selectedDate = normalizeDateFilter(readSingleParam(query.date));
   const searchQuery = readSingleParam(query.q) || "";
+  const viewMode = readSingleParam(query.view) === "map" ? "map" : "list";
+
+  const allEvents = await getAllEvents();
+  const categoryCounts = getEventCounts(allEvents, selectedDate);
+  const dateCounts = getDateFilterCounts(allEvents, selectedCategory);
 
   const filteredEvents = searchQuery.trim()
-    ? await searchEvents(searchQuery)
-    : filterEvents(await getAllEvents(), selectedCategory, selectedDate);
+    ? filterEvents(await searchEvents(searchQuery), selectedCategory, selectedDate)
+    : filterEvents(allEvents, selectedCategory, selectedDate);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
@@ -107,10 +121,28 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             <div className="mt-3 flex flex-wrap gap-3">
               {categoryTabs.map((tab) => {
                 const active = selectedCategory === tab.value;
+                const count = categoryCounts[tab.value] ?? 0;
+                const muted = count === 0 && tab.value !== "tutti";
+
+                if (muted) {
+                  return (
+                    <span
+                      key={tab.value}
+                      className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-400 cursor-default"
+                      aria-disabled="true"
+                    >
+                      {tab.label}
+                      <span className="ml-1.5 text-xs text-zinc-400">
+                        {count}
+                      </span>
+                    </span>
+                  );
+                }
+
                 return (
                   <Link
                     key={tab.value}
-                    href={buildHref(tab.value, selectedDate)}
+                    href={buildHref(tab.value, selectedDate, viewMode)}
                     aria-current={active ? "page" : undefined}
                     className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                       active
@@ -119,6 +151,9 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     }`}
                   >
                     {tab.label}
+                    <span className={`ml-1.5 text-xs ${active ? "text-white/70" : "text-zinc-400"}`}>
+                      {count}
+                    </span>
                   </Link>
                 );
               })}
@@ -129,7 +164,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             <p className="text-sm font-medium text-zinc-500">Quando</p>
             <div className="mt-3 flex flex-wrap gap-3">
               <Link
-                href={buildHref(selectedCategory, "tutti")}
+                href={buildHref(selectedCategory, "tutti", viewMode)}
                 aria-current={selectedDate === "tutti" ? "page" : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   selectedDate === "tutti"
@@ -138,13 +173,34 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 }`}
               >
                 Tutte le date
+                <span className={`ml-1.5 text-xs ${selectedDate === "tutti" ? "text-white/70" : "text-zinc-400"}`}>
+                  {dateCounts.tutti}
+                </span>
               </Link>
               {dateTabs.map((tab) => {
                 const active = selectedDate === tab.value;
+                const count = dateCounts[tab.value] ?? 0;
+                const muted = count === 0;
+
+                if (muted && !active) {
+                  return (
+                    <span
+                      key={tab.value}
+                      className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-400 cursor-default"
+                      aria-disabled="true"
+                    >
+                      {tab.label}
+                      <span className="ml-1.5 text-xs text-zinc-400">
+                        {count}
+                      </span>
+                    </span>
+                  );
+                }
+
                 return (
                   <Link
                     key={tab.value}
-                    href={buildHref(selectedCategory, tab.value)}
+                    href={buildHref(selectedCategory, tab.value, viewMode)}
                     aria-current={active ? "page" : undefined}
                     className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                       active
@@ -153,6 +209,9 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     }`}
                   >
                     {tab.label}
+                    <span className={`ml-1.5 text-xs ${active ? "text-white/70" : "text-zinc-400"}`}>
+                      {count}
+                    </span>
                   </Link>
                 );
               })}
@@ -168,9 +227,33 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
               ? `${filteredEvents.length} ${filteredEvents.length === 1 ? "risultato" : "risultati"} per "${searchQuery}"`
               : `${filteredEvents.length} ${filteredEvents.length === 1 ? "evento trovato" : "eventi trovati"}`}
           </p>
+          <div className="flex gap-2">
+            <Link
+              href={buildHref(selectedCategory, selectedDate, "list")}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                viewMode === "list"
+                  ? "bg-zinc-950 text-white"
+                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              Lista
+            </Link>
+            <Link
+              href={buildHref(selectedCategory, selectedDate, "map")}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                viewMode === "map"
+                  ? "bg-zinc-950 text-white"
+                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              Mappa
+            </Link>
+          </div>
         </div>
 
-        {filteredEvents.length > 0 ? (
+        {viewMode === "map" ? (
+          <MapWrapper events={filteredEvents} />
+        ) : filteredEvents.length > 0 ? (
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             {filteredEvents.map((event) => (
               <EventCard key={event.id} event={event} showDescription />
