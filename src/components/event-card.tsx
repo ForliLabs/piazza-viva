@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import {
@@ -28,7 +29,15 @@ export default function EventCard({
       >
         {event.imageUrl ? (
           <div className="absolute inset-0 h-40">
-            <img src={event.imageUrl} alt={event.title} className="h-full w-full rounded-t-[28px] object-cover" />
+            <div className="relative h-full w-full">
+              <Image
+                src={event.imageUrl}
+                alt={event.title}
+                fill
+                sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                className="rounded-t-[28px] object-cover"
+              />
+            </div>
             <div className="absolute inset-0 rounded-t-[28px] bg-black/30" />
           </div>
         ) : null}

@@ -6,13 +6,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { getLocaleFromCookie } from "@/lib/i18n";
 import BottomNav from "@/components/bottom-nav";
 import CitySelector from "@/components/city-selector";
-import CommandPalette from "@/components/command-palette";
-import FirstRunAssistant from "@/components/first-run-assistant";
 import LanguageSwitcher from "@/components/language-switcher";
-import NotificationBell from "@/components/notification-bell";
-import OfflineIndicator from "@/components/offline-indicator";
+import {
+  GlobalPerformanceEnhancements,
+  HeaderPerformanceWidgets,
+} from "@/components/layout-performance";
 import SkipNavigation from "@/components/skip-navigation";
-import ServiceWorkerRegistration from "@/components/sw-register";
 import { ToastProvider } from "@/components/toast";
 import UserMenu from "@/components/user-menu";
 
@@ -80,8 +79,7 @@ export default async function RootLayout({
       </head>
       <body className="min-h-full bg-[#fffaf5] text-zinc-950">
         <ToastProvider>
-          <ServiceWorkerRegistration />
-          <OfflineIndicator />
+          <GlobalPerformanceEnhancements isAuthenticated={!!user} />
           <SkipNavigation />
           <div className="flex min-h-screen flex-col">
             <header className="border-b border-zinc-200/80 bg-white/90 backdrop-blur" role="banner">
@@ -97,7 +95,7 @@ export default async function RootLayout({
                 </Link>
 
                 <div className="flex items-center gap-2">
-                  <CommandPalette isAuthenticated={!!user} userRole={user?.role ?? null} />
+                  <HeaderPerformanceWidgets isAuthenticated={!!user} userRole={user?.role ?? null} />
                   <nav className="hidden items-center gap-2 md:flex" aria-label="Navigazione principale">
                     <CitySelector />
                     {navigation.map((item) => (
@@ -109,7 +107,6 @@ export default async function RootLayout({
                         {item.label}
                       </Link>
                     ))}
-                    <NotificationBell />
                     <UserMenu
                       user={user ? { name: user.name, email: user.email, role: user.role } : null}
                     />
@@ -141,7 +138,6 @@ export default async function RootLayout({
               </div>
             </footer>
           </div>
-          <FirstRunAssistant isAuthenticated={!!user} />
         </ToastProvider>
       </body>
     </html>

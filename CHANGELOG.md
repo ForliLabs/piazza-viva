@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Iteration 4] - 2026-05-15
+
+### Changed
+- Deferred non-critical client widgets behind lazy-loaded layout performance wrappers to trim initial page work.
+- Replaced heavy image rendering paths with optimized `next/image` usage on event cards and upload previews.
+- Switched upload previews from base64 FileReader blobs to revocable object URLs for lower memory usage during edits.
+
 ## [Iteration 3] - 2026-05-15
 
 ### Added

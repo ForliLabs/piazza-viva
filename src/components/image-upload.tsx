@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import Image from "next/image";
+import { useState, useCallback, useEffect, useRef } from "react";
 
 type ImageUploadProps = {
   onUpload: (url: string) => void;
@@ -12,6 +13,16 @@ export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const previewObjectUrlRef = useRef<string | null>(null);
+
+  const revokePreviewObjectUrl = useCallback(() => {
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current);
+      previewObjectUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => revokePreviewObjectUrl(), [revokePreviewObjectUrl]);
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -28,10 +39,11 @@ export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) 
         return;
       }
 
-      // Show local preview immediately
-      const reader = new FileReader();
-      reader.onload = (e) => setPreview(e.target?.result as string);
-      reader.readAsDataURL(file);
+      // Show local preview immediately without base64 inflation
+      revokePreviewObjectUrl();
+      const previewObjectUrl = URL.createObjectURL(file);
+      previewObjectUrlRef.current = previewObjectUrl;
+      setPreview(previewObjectUrl);
 
       // Upload
       setUploading(true);
@@ -47,15 +59,18 @@ export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Upload fallito");
 
+        revokePreviewObjectUrl();
+        setPreview(data.url);
         onUpload(data.url);
       } catch (err) {
+        revokePreviewObjectUrl();
         setError(err instanceof Error ? err.message : "Upload fallito");
-        setPreview(null);
+        setPreview(currentUrl || null);
       } finally {
         setUploading(false);
       }
     },
-    [onUpload],
+    [currentUrl, onUpload, revokePreviewObjectUrl],
   );
 
   const handleDrop = useCallback(
@@ -90,14 +105,20 @@ export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) 
       >
         {preview ? (
           <div className="space-y-3">
-            <img
-              src={preview}
-              alt="Anteprima"
-              className="mx-auto max-h-48 rounded-xl object-cover"
-            />
+            <div className="relative mx-auto aspect-[4/3] w-full max-w-sm overflow-hidden rounded-xl">
+              <Image
+                src={preview}
+                alt="Anteprima"
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 100vw, 384px"
+                className="object-cover"
+              />
+            </div>
             <button
               type="button"
               onClick={() => {
+                revokePreviewObjectUrl();
                 setPreview(null);
                 onUpload("");
               }}
