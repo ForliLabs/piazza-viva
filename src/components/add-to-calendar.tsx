@@ -36,7 +36,10 @@ export default function AddToCalendar({
     return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   }
 
-  const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${formatGoogleDate(start)}/${formatGoogleDate(end)}&location=${encodeURIComponent(`${venue}, ${address}, ${city}`)}&details=${encodeURIComponent(description.slice(0, 300))}`;
+  const locationLabel = `${venue}, ${address}, ${city}`;
+  const mapUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
+  const eventDetails = `${description.slice(0, 300)}\n\nMappa: ${mapUrl}`;
+  const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${formatGoogleDate(start)}/${formatGoogleDate(end)}&location=${encodeURIComponent(locationLabel)}&details=${encodeURIComponent(eventDetails)}`;
 
   const outlookParams = new URLSearchParams({
     path: "/calendar/action/compose",

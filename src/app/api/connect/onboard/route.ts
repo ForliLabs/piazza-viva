@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+export async function PUT() {
   try {
     const user = await getCurrentUser();
     if (!user) return Response.json({ error: "Non autorizzato" }, { status: 401 });

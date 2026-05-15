@@ -3,18 +3,26 @@ import { test, expect } from "@playwright/test";
 test.describe("Homepage", () => {
   test("displays the PiazzaViva header", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("text=PiazzaViva")).toBeVisible();
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: /PiazzaViva/i }),
+    ).toBeVisible();
   });
 
   test("navigates to events page", async ({ page }) => {
     await page.goto("/");
-    await page.click("text=Eventi");
+    await page
+      .getByRole("navigation", { name: "Navigazione principale" })
+      .getByRole("link", { name: "Eventi" })
+      .click();
     await expect(page).toHaveURL(/\/events/);
   });
 
   test("navigates to calendar page", async ({ page }) => {
     await page.goto("/");
-    await page.click("text=Calendario");
+    await page
+      .getByRole("navigation", { name: "Navigazione principale" })
+      .getByRole("link", { name: "Calendario" })
+      .click();
     await expect(page).toHaveURL(/\/calendar/);
   });
 });
@@ -41,11 +49,13 @@ test.describe("API Health Check", () => {
 test.describe("Auth flow", () => {
   test("shows login page", async ({ page }) => {
     await page.goto("/auth/login");
-    await expect(page.locator("text=Accedi")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Accedi a PiazzaViva/i })).toBeVisible();
   });
 
   test("shows register page", async ({ page }) => {
     await page.goto("/auth/register");
-    await expect(page.locator("text=Registrati")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Crea il tuo account PiazzaViva/i }),
+    ).toBeVisible();
   });
 });

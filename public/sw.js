@@ -2,7 +2,6 @@
 
 const CACHE_NAME = "piazzaviva-v2";
 const EVENT_CACHE = "piazzaviva-events-v1";
-const SYNC_QUEUE_KEY = "pv-sync-queue";
 const MAX_CACHED_EVENTS = 50;
 
 const STATIC_ASSETS = [

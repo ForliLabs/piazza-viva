@@ -1,6 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
 import { generateCalendarToken } from "@/lib/calendar";
-import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 

@@ -2,7 +2,13 @@
 // Rate limited at 1000 requests/hour per API key
 
 import { prisma } from "@/lib/db";
-import { validateApiKey, checkRateLimit, RATE_LIMITS, rateLimitResponse, getRateLimitHeaders, getClientIP } from "@/lib/security";
+import {
+  validateApiKey,
+  checkRateLimit,
+  RATE_LIMITS,
+  rateLimitResponse,
+  getRateLimitHeaders,
+} from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 

@@ -29,7 +29,6 @@ async function getStripe(): Promise<StripeClient | null> {
 
   try {
     // Dynamic import - stripe is an optional dependency
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = await (Function('return import("stripe")')() as Promise<{ default: new (key: string, opts: Record<string, unknown>) => StripeClient }>);
     stripe = new mod.default(process.env.STRIPE_SECRET_KEY, {
       apiVersion: "2025-06-30.basil",

@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const [
     totalUsers,
-    totalEvents,
     publishedEvents,
     draftEvents,
     totalTickets,
@@ -15,7 +14,6 @@ export default async function AdminPage() {
     scrapedSources,
   ] = await Promise.all([
     prisma.user.count(),
-    prisma.event.count(),
     prisma.event.count({ where: { status: "published" } }),
     prisma.event.count({ where: { status: "draft" } }),
     prisma.ticket.count(),

@@ -48,7 +48,6 @@ async function uploadToCloudinary(file: File, cloudName: string): Promise<Upload
   }
 
   const data = (await response.json()) as { secure_url: string; public_id: string };
-  const baseUrl = data.secure_url.replace("/upload/", "/upload/");
 
   return {
     url: data.secure_url,

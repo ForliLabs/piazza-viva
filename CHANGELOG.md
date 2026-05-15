@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Iteration 5] - 2026-05-15
+
+### Changed
+- Eliminated lingering lint warnings across the app, service worker, helpers, and API routes for a clean final quality gate.
+- Hardened database/dev tooling alignment so Prisma CLI, app runtime, and Playwright all target the same local database.
+- Improved health-check semantics and stabilized E2E selectors for more reliable deployment validation.
+- Expanded CI with dedicated quality and Playwright E2E stages plus database preparation and report artifact upload.
+
 ## [Iteration 4] - 2026-05-15
 
 ### Changed

@@ -3,7 +3,7 @@
  * Database connection management for PiazzaViva.
  *
  * Uses Prisma ORM with the LibSQL adapter to support both:
- * - **Development:** Local SQLite file (`prisma/dev.db`)
+ * - **Development:** Local SQLite via `DATABASE_URL` (falling back to `prisma/dev.db`)
  * - **Production:** Turso (LibSQL over HTTP)
  *
  * The client is cached on `globalThis` in development to survive
@@ -22,7 +22,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 /**
- * Resolve the path to the local SQLite database file.
+ * Resolve the path to the fallback local SQLite database file.
  * Tries the working directory first, then relative to the module.
  * @returns Absolute path to `prisma/dev.db`.
  */
@@ -52,7 +52,13 @@ function createPrismaClient() {
     return new PrismaClient({ adapter });
   }
 
-  // Development: local SQLite file via LibSQL adapter
+  const localDatabaseUrl = process.env.DATABASE_URL;
+  if (localDatabaseUrl) {
+    const adapter = new PrismaLibSql({ url: localDatabaseUrl });
+    return new PrismaClient({ adapter });
+  }
+
+  // Development fallback: local SQLite file via LibSQL adapter
   const dbPath = resolveDatabasePath();
   const adapter = new PrismaLibSql({ url: `file:${dbPath}` });
   return new PrismaClient({ adapter });
