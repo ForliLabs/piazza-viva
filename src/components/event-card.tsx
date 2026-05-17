@@ -46,12 +46,7 @@ export default function EventCard({
         <span className="relative z-10 w-fit rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] backdrop-blur-sm">
           PiazzaViva
         </span>
-        <div className="relative z-10">
-          <p className="text-xs text-white/60">{event.venue}</p>
-          <p className="mt-0.5 max-w-xs text-sm leading-tight text-white/80">
-            {event.image}
-          </p>
-        </div>
+        <p className="relative z-10 text-xs text-white/70">{event.venue}</p>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-5">

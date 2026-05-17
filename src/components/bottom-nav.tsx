@@ -61,8 +61,8 @@ export default function BottomNav({ isAuthenticated, userRole }: BottomNavProps)
   const moreLinks = useMemo(() => {
     const links = [
       { href: "/feed", label: "Feed locale" },
-      { href: "/demand", label: "Demand board" },
-      { href: "/venues", label: "Venue" },
+      { href: "/demand", label: "Richieste" },
+      { href: "/venues", label: "Luoghi" },
       { href: "/calendar", label: "Calendario" },
       { href: isAuthenticated ? "/profile" : "/auth/login", label: isAuthenticated ? "Profilo" : "Accedi" },
     ];

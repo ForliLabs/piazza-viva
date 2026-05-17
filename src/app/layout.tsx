@@ -53,8 +53,8 @@ export const metadata: Metadata = {
 const navigation = [
   { href: "/events", label: "Eventi" },
   { href: "/feed", label: "Feed" },
-  { href: "/demand", label: "Demand" },
-  { href: "/venues", label: "Venue" },
+  { href: "/demand", label: "Richieste" },
+  { href: "/venues", label: "Luoghi" },
   { href: "/calendar", label: "Calendario" },
   { href: "/map", label: "Mappa" },
   { href: "/events/create", label: "Pubblica evento" },
