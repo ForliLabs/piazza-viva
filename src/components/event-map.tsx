@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EventCategory } from "@/lib/types";
 import { categoryMeta } from "@/lib/types";
+import { getWeekendRange } from "@/lib/date-utils";
 
 const FORLI_CENTER: [number, number] = [44.2226, 12.0409];
 const LEAFLET_STYLE_ID = "piazzaviva-leaflet-style";
@@ -57,19 +58,59 @@ type EventMapProps = {
   events: EventForMap[];
 };
 
+type DateFilter = "tutti" | "oggi" | "settimana" | "weekend" | "mese";
+
+function matchesDateFilter(eventDate: Date, filter: DateFilter): boolean {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endOfWeek = new Date(startOfToday);
+  endOfWeek.setDate(startOfToday.getDate() + 7);
+
+  switch (filter) {
+    case "oggi":
+      return (
+        eventDate.getFullYear() === now.getFullYear() &&
+        eventDate.getMonth() === now.getMonth() &&
+        eventDate.getDate() === now.getDate()
+      );
+    case "settimana":
+      return eventDate >= startOfToday && eventDate < endOfWeek;
+    case "mese":
+      return eventDate.getFullYear() === now.getFullYear() && eventDate.getMonth() === now.getMonth();
+    case "weekend": {
+      const { start, end } = getWeekendRange(now);
+      return eventDate >= start && eventDate <= end;
+    }
+    default:
+      return true;
+  }
+}
+
+const dateTabs: Array<{ value: DateFilter; label: string }> = [
+  { value: "tutti", label: "Tutte le date" },
+  { value: "oggi", label: "Oggi" },
+  { value: "settimana", label: "Questa settimana" },
+  { value: "weekend", label: "Weekend" },
+  { value: "mese", label: "Questo mese" },
+];
+
 export default function EventMap({ events }: EventMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<LeafletNamespace | null>(null);
   const mapInstanceRef = useRef<LeafletMapInstance | null>(null);
   const markersRef = useRef<LeafletLayerGroup | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<EventCategory | "tutti">("tutti");
+  const [selectedDate, setSelectedDate] = useState<DateFilter>("tutti");
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapError, setMapError] = useState(false);
 
   const filteredEvents = useMemo(() => {
-    if (selectedCategory === "tutti") return events;
-    return events.filter((e) => e.category === selectedCategory);
-  }, [events, selectedCategory]);
+    return events.filter((e) => {
+      const matchesCategory = selectedCategory === "tutti" || e.category === selectedCategory;
+      const matchesDate = matchesDateFilter(new Date(e.startDate), selectedDate);
+      return matchesCategory && matchesDate;
+    });
+  }, [events, selectedCategory, selectedDate]);
 
   useEffect(() => {
     if (!mapRef.current || typeof window === "undefined") return;
@@ -203,6 +244,7 @@ export default function EventMap({ events }: EventMapProps) {
 
   return (
     <div className="space-y-4">
+      {/* Category filter */}
       <div className="flex flex-wrap gap-2">
         {categories.map((cat) => (
           <button
@@ -216,6 +258,24 @@ export default function EventMap({ events }: EventMapProps) {
             }`}
           >
             {cat.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Date filter */}
+      <div className="flex flex-wrap gap-2">
+        {dateTabs.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            onClick={() => setSelectedDate(tab.value)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              selectedDate === tab.value
+                ? "bg-rose-700 text-white"
+                : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+            }`}
+          >
+            {tab.label}
           </button>
         ))}
       </div>

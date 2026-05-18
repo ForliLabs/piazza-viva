@@ -11,17 +11,21 @@ import {
   getCategoryMeta,
   type EventRecord,
 } from "@/lib/types";
+import QuickSaveButton from "@/components/quick-save-button";
 
 type EventCardProps = {
   event: EventRecord;
   showDescription?: boolean;
   attendanceCount?: number;
+  /** Pre-fetched save state for the current user; passed through to QuickSaveButton. */
+  initialSaved?: boolean;
 };
 
 export default function EventCard({
   event,
   showDescription = false,
   attendanceCount,
+  initialSaved,
 }: EventCardProps) {
   const category = getCategoryMeta(event.category);
   const displayImage = event.imageUrl || getCategoryFallbackImage(event.category, event.id);
@@ -62,6 +66,10 @@ export default function EventCard({
           </span>
         ) : <span className="relative z-10 h-7" aria-hidden="true" />}
         <p className="relative z-10 text-xs text-white/70">{event.venue}</p>
+        {/* Quick-save button: top-right overlay. Stops Link navigation via stopPropagation */}
+        <div className="absolute right-3 top-3 z-20">
+          <QuickSaveButton eventId={event.id} eventTitle={event.title} initialSaved={initialSaved} />
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-5">

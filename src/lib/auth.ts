@@ -293,3 +293,26 @@ export async function getUserAttendance(userId: string, eventId: string) {
     where: { userId_eventId: { userId, eventId } },
   });
 }
+
+/**
+ * Return the set of event IDs for which the user has an attendance record.
+ * Used to hydrate save-button state server-side so cards render with correct
+ * initial state and never mislead a returning user.
+ *
+ * @param userId   - The authenticated user's ID.
+ * @param eventIds - Optional allow-list; when provided only checks those IDs
+ *                   (avoids a full-table scan on users with many records).
+ */
+export async function getUserSavedEventIds(
+  userId: string,
+  eventIds?: string[],
+): Promise<Set<string>> {
+  const rows = await prisma.eventAttendance.findMany({
+    where: {
+      userId,
+      ...(eventIds?.length ? { eventId: { in: eventIds } } : {}),
+    },
+    select: { eventId: true },
+  });
+  return new Set(rows.map((r) => r.eventId));
+}

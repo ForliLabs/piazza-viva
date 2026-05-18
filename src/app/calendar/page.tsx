@@ -60,6 +60,10 @@ function parseMonthParam(monthParam?: string | string[]) {
   return new Date(year, monthIndex, 1);
 }
 
+function formatISODate(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 export default async function CalendarPage({ searchParams }: CalendarPageProps) {
   const [events, query] = await Promise.all([getAllEvents(), searchParams]);
   const today = new Date();
@@ -135,7 +139,8 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
       </section>
 
       <section className="grid gap-8 xl:grid-cols-[1.3fr_0.7fr]">
-        <div className="overflow-hidden rounded-[32px] border border-zinc-200 bg-white shadow-sm">
+        {/* Desktop calendar grid — hidden on small screens */}
+        <div className="hidden overflow-hidden rounded-[32px] border border-zinc-200 bg-white shadow-sm lg:block">
           <div role="grid" aria-label={`Calendario eventi ${monthLabel(monthStart)}`}>
             <div role="row" className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50">
               {weekdayLabels.map((label) => (
@@ -203,9 +208,12 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
                           </Link>
                         ))}
                         {dayEvents.length > 3 ? (
-                          <p className="text-xs font-semibold text-zinc-500">
-                            +{dayEvents.length - 3} altri eventi
-                          </p>
+                          <Link
+                            href={`/events?day=${formatISODate(day)}`}
+                            className="block text-xs font-semibold text-zinc-500 transition hover:text-rose-700"
+                          >
+                            +{dayEvents.length - 3} altri eventi →
+                          </Link>
                         ) : null}
                       </div>
                     </div>
@@ -216,7 +224,79 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
           </div>
         </div>
 
-        <aside className="space-y-6">
+        {/* Mobile-only agenda list — hidden on lg and above */}
+        <div className="lg:hidden">
+          {monthEvents.length > 0 ? (
+            <div className="overflow-hidden rounded-[32px] border border-zinc-200 bg-white shadow-sm">
+              <div className="border-b border-zinc-200 bg-zinc-50 px-5 py-4">
+                <p className="text-sm font-semibold text-zinc-500">
+                  {monthEvents.length} {monthEvents.length === 1 ? "evento" : "eventi"} in agenda
+                </p>
+              </div>
+              <div className="divide-y divide-zinc-100">
+                {Array.from(
+                  monthEvents.reduce((map, event) => {
+                    const key = new Date(event.startDate).toLocaleDateString("it-IT", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    });
+                    const existing = map.get(key) ?? [];
+                    map.set(key, [...existing, event]);
+                    return map;
+                  }, new Map<string, typeof monthEvents>()),
+                ).map(([dateLabel, dayEvents]) => (
+                  <div key={dateLabel}>
+                    <div className="bg-zinc-50 px-5 py-2">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
+                        {dateLabel}
+                      </p>
+                    </div>
+                    <div className="divide-y divide-zinc-50">
+                      {dayEvents.map((event) => (
+                        <Link
+                          key={event.id}
+                          href={`/events/${event.id}`}
+                          className="flex items-start gap-4 px-5 py-4 transition hover:bg-zinc-50"
+                        >
+                          <div className="min-w-[3rem] text-right">
+                            <p className="text-sm font-semibold text-rose-700">
+                              {formatEventTime(event.startDate)}
+                            </p>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-zinc-950 leading-5">{event.title}</p>
+                            <p className="mt-1 text-xs text-zinc-500">{event.venue}</p>
+                          </div>
+                          <svg
+                            className="mt-0.5 h-4 w-4 flex-shrink-0 text-zinc-300"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                          </svg>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-[32px] border border-dashed border-zinc-300 bg-white px-6 py-10 text-center shadow-sm">
+              <p className="text-sm leading-6 text-zinc-600">
+                Nessun evento pubblicato per questo mese.
+                <br />
+                Usa le frecce per esplorare i prossimi appuntamenti.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <aside className="hidden space-y-6 lg:block">
           <div className="rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
               Appuntamenti del mese

@@ -15,7 +15,10 @@ import WhosGoing from "@/components/whos-going";
 import AddToCalendar from "@/components/add-to-calendar";
 import FollowButton from "@/components/follow-button";
 import { EventJsonLd, BreadcrumbJsonLd } from "@/components/json-ld";
-import { getCurrentUser } from "@/lib/auth";
+import {
+  getCurrentUser,
+  getUserSavedEventIds,
+} from "@/lib/auth";
 import { getCategoryFallbackImage } from "@/lib/category-images";
 import { isFollowing } from "@/lib/social";
 import {
@@ -74,12 +77,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     getCurrentUser(),
   ]);
 
-  // Second parallel round: attendance counts (needs relatedEvents) + follow state (needs user)
-  const [relatedAttendanceCounts, organizerFollowing] = await Promise.all([
-    getAttendanceCounts(relatedEvents.map((e) => e.id)),
+  // Second parallel round: attendance counts (needs relatedEvents) + follow state + saved state (needs user)
+  const relatedIds = relatedEvents.map((e) => e.id);
+  const [relatedAttendanceCounts, organizerFollowing, savedEventIds] = await Promise.all([
+    getAttendanceCounts(relatedIds),
     user && event.organizerId
       ? isFollowing(user.id, "organizer", event.organizerId)
       : Promise.resolve(false),
+    user ? getUserSavedEventIds(user.id, relatedIds) : Promise.resolve(new Set<string>()),
   ]);
 
   const category = getCategoryMeta(event.category);
@@ -154,7 +159,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
           <div className="mt-8 flex flex-col gap-6">
             <LiveEventStatus eventId={event.id} />
-            <EventActions eventId={event.id} />
+            <EventActions eventId={event.id} isPastEvent={isPastEvent} />
             {/* Sentinel: StickyMobileEventBar observes this to know when actions are off-screen */}
             <div id="event-actions-sentinel" aria-hidden="true" />
             <ShareButtons
@@ -224,7 +229,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                 )}
               </div>
             )}
-            <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} />
+            <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} isPastEvent={isPastEvent} />
             <WhosGoing eventId={event.id} />
             <CommentThread eventId={event.id} />
             <div className="rounded-[28px] border border-zinc-200 bg-zinc-50 p-6">
@@ -308,13 +313,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               key={relatedEvent.id}
               event={relatedEvent}
               attendanceCount={relatedAttendanceCounts[relatedEvent.id]}
+              initialSaved={savedEventIds.has(relatedEvent.id)}
             />
           ))}
         </div>
       </section>
 
       {/* Mobile-only sticky action bar — appears when EventActions scrolls above viewport */}
-      <StickyMobileEventBar eventId={event.id} />
+      <StickyMobileEventBar eventId={event.id} isPastEvent={isPastEvent} />
     </div>
   );
 }

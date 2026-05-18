@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { EventModel as PrismaEvent } from "@/generated/prisma/models";
 import { tokenizeQuery, scoreEvent } from "@/lib/search";
+import { getWeekendRange } from "@/lib/date-utils";
 import {
   categoryMeta,
   getCategoryMeta,
@@ -507,40 +508,25 @@ function isSameDay(first: Date, second: Date) {
 }
 
 /**
- * Compute the weekend window: next Friday 18:00 → Sunday 23:59.
- * If today is already Fri (after 18:00), Sat, or Sun, use the current weekend.
+ * Parse an ISO date string of the form "YYYY-MM-DD".
+ * Returns the corresponding Date at midnight local time, or null if invalid.
  */
-export function getWeekendRange(now: Date = new Date()): { start: Date; end: Date } {
-  const day = now.getDay(); // 0=Sun, 5=Fri, 6=Sat
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  let fridayOffset: number;
-  const isFridayEvening = day === 5 && now.getHours() >= 18;
-
-  if (isFridayEvening || day === 6) {
-    // Current weekend: Friday is today or yesterday
-    fridayOffset = day === 5 ? 0 : -1;
-  } else if (day === 0) {
-    // Sunday — current weekend, Friday was 2 days ago
-    fridayOffset = -2;
-  } else {
-    // Mon-Thu or Fri before 18:00: next Friday
-    fridayOffset = ((5 - day + 7) % 7) || 7;
-    if (day === 5 && !isFridayEvening) fridayOffset = 0;
-  }
-
-  const friday = new Date(today);
-  friday.setDate(today.getDate() + fridayOffset);
-  const start = new Date(friday);
-  start.setHours(18, 0, 0, 0);
-
-  const sunday = new Date(friday);
-  sunday.setDate(friday.getDate() + 2);
-  const end = new Date(sunday);
-  end.setHours(23, 59, 59, 999);
-
-  return { start, end };
+export function parseISODay(value: string | undefined): Date | null {
+  if (!value) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const date = Number(match[3]);
+  if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(date)) return null;
+  if (month < 0 || month > 11 || date < 1 || date > 31) return null;
+  const d = new Date(year, month, date);
+  // Reject overflowed dates (e.g. 2024-02-31 silently becomes 2024-03-02).
+  if (d.getFullYear() !== year || d.getMonth() !== month || d.getDate() !== date) return null;
+  return d;
 }
+
+export { getWeekendRange } from "@/lib/date-utils";
 
 export function filterEvents(
   events: EventRecord[],

@@ -12,15 +12,19 @@ import {
   getDateFilterCounts,
   normalizeCategory,
   normalizeDateFilter,
+  parseISODay,
   searchEvents,
   type EventCategory,
 } from "@/lib/data";
 import { normalizeSortOption, sortEvents, type EventSortOption } from "@/lib/sort";
+import { getCurrentUser, getUserSavedEventIds } from "@/lib/auth";
 
 type EventsPageProps = {
   searchParams: Promise<{
     category?: string | string[];
     date?: string | string[];
+    /** Exact calendar day: YYYY-MM-DD — navigates here from calendar overflow links. */
+    day?: string | string[];
     q?: string | string[];
     view?: string | string[];
     sort?: string | string[];
@@ -57,7 +61,7 @@ function readSingleParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined;
 }
 
-function buildHref(category: string, date: string, view?: string, sort?: string, q?: string) {
+function buildHref(category: string, date: string, view?: string, sort?: string, q?: string, day?: string) {
   const params = new URLSearchParams();
 
   if (category !== "tutti") {
@@ -80,6 +84,12 @@ function buildHref(category: string, date: string, view?: string, sort?: string,
     params.set("q", q);
   }
 
+  // Preserve the exact-day filter when it is still relevant (i.e. when no
+  // date-range filter is being set — choosing a range overrides an exact day).
+  if (day && date === "tutti") {
+    params.set("day", day);
+  }
+
   const query = params.toString();
   return query ? `/events?${query}` : "/events";
 }
@@ -88,25 +98,49 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
   const query = await searchParams;
   const selectedCategory = normalizeCategory(readSingleParam(query.category));
   const selectedDate = normalizeDateFilter(readSingleParam(query.date));
+  // Exact-day filter from calendar overflow links (YYYY-MM-DD). Takes priority
+  // over the generic date filter when both are present.
+  const exactDay = parseISODay(readSingleParam(query.day));
+  // Format the validated exact day back to YYYY-MM-DD for use in buildHref.
+  const exactDayStr = exactDay
+    ? `${exactDay.getFullYear()}-${String(exactDay.getMonth() + 1).padStart(2, "0")}-${String(exactDay.getDate()).padStart(2, "0")}`
+    : undefined;
   const searchQuery = readSingleParam(query.q) || "";
   const viewMode = readSingleParam(query.view) === "map" ? "map" : "list";
   const selectedSort = normalizeSortOption(readSingleParam(query.sort));
 
   // Parallel-fetch all events and (if searching) search results
-  const [allEvents, searchResults] = await Promise.all([
+  const [allEvents, searchResults, user] = await Promise.all([
     getAllEvents(),
     searchQuery.trim() ? searchEvents(searchQuery) : Promise.resolve(null),
+    getCurrentUser(),
   ]);
 
   const categoryCounts = getEventCounts(allEvents, selectedDate);
   const dateCounts = getDateFilterCounts(allEvents, selectedCategory);
 
-  const filtered = searchResults
+  const baseFiltered = searchResults
     ? filterEvents(searchResults, selectedCategory, selectedDate)
     : filterEvents(allEvents, selectedCategory, selectedDate);
 
+  // When an exact calendar day is requested, narrow further to that specific date.
+  const filtered = exactDay
+    ? baseFiltered.filter((e) => {
+        const d = new Date(e.startDate);
+        return (
+          d.getFullYear() === exactDay.getFullYear() &&
+          d.getMonth() === exactDay.getMonth() &&
+          d.getDate() === exactDay.getDate()
+        );
+      })
+    : baseFiltered;
+
   // Fetch attendance counts before sorting so popularity uses real attendance data
-  const attendanceCounts = await getAttendanceCounts(filtered.map((e) => e.id));
+  const filteredEventIds = filtered.map((e) => e.id);
+  const [attendanceCounts, savedEventIds] = await Promise.all([
+    getAttendanceCounts(filteredEventIds),
+    user ? getUserSavedEventIds(user.id, filteredEventIds) : Promise.resolve(new Set<string>()),
+  ]);
   const filteredEvents = sortEvents(filtered, selectedSort, attendanceCounts);
 
   return (
@@ -175,7 +209,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 return (
                   <Link
                     key={tab.value}
-                    href={buildHref(tab.value, selectedDate, viewMode, selectedSort, searchQuery)}
+                    href={buildHref(tab.value, selectedDate, viewMode, selectedSort, searchQuery, exactDayStr)}
                     aria-current={active ? "page" : undefined}
                     className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                       active
@@ -197,7 +231,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             <p className="text-sm font-medium text-zinc-500">Quando</p>
             <div className="mt-3 flex flex-wrap gap-3">
               <Link
-                href={buildHref(selectedCategory, "tutti", viewMode, selectedSort, searchQuery)}
+                href={buildHref(selectedCategory, "tutti", viewMode, selectedSort, searchQuery, exactDayStr)}
                 aria-current={selectedDate === "tutti" ? "page" : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   selectedDate === "tutti"
@@ -255,6 +289,55 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
         </div>
       </section>
 
+      {/* Active filter chips — only shown when non-default filters are applied */}
+      {(selectedCategory !== "tutti" || selectedDate !== "tutti" || searchQuery || exactDay) ? (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Filtri attivi">
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">Filtri attivi:</span>
+          {exactDay ? (
+            <Link
+              href={buildHref(selectedCategory, selectedDate, viewMode, selectedSort, searchQuery)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400"
+            >
+              {exactDay.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}
+              <span aria-hidden="true" className="text-rose-400">×</span>
+            </Link>
+          ) : null}
+          {selectedCategory !== "tutti" ? (
+            <Link
+              href={buildHref("tutti", selectedDate, viewMode, selectedSort, searchQuery, exactDayStr)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-300 hover:text-rose-700"
+            >
+              {categoryTabs.find((t) => t.value === selectedCategory)?.label ?? selectedCategory}
+              <span aria-hidden="true" className="text-zinc-400">×</span>
+            </Link>
+          ) : null}
+          {selectedDate !== "tutti" ? (
+            <Link
+              href={buildHref(selectedCategory, "tutti", viewMode, selectedSort, searchQuery)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-300 hover:text-rose-700"
+            >
+              {dateTabs.find((t) => t.value === selectedDate)?.label ?? selectedDate}
+              <span aria-hidden="true" className="text-zinc-400">×</span>
+            </Link>
+          ) : null}
+          {searchQuery ? (
+            <Link
+              href={buildHref(selectedCategory, selectedDate, viewMode, selectedSort, "", exactDayStr)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-300 hover:text-rose-700"
+            >
+              &ldquo;{searchQuery}&rdquo;
+              <span aria-hidden="true" className="text-zinc-400">×</span>
+            </Link>
+          ) : null}
+          <Link
+            href="/events"
+            className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-600 transition hover:bg-zinc-200"
+          >
+            Rimuovi tutti i filtri
+          </Link>
+        </div>
+      ) : null}
+
       <section className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-zinc-600" aria-live="polite">
@@ -271,7 +354,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 return (
                   <Link
                     key={tab.value}
-                    href={buildHref(selectedCategory, selectedDate, viewMode, tab.value, searchQuery)}
+                    href={buildHref(selectedCategory, selectedDate, viewMode, tab.value, searchQuery, exactDayStr)}
                     aria-current={active ? "page" : undefined}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                       active
@@ -290,7 +373,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">Vista</span>
               <Link
-                href={buildHref(selectedCategory, selectedDate, "list", selectedSort, searchQuery)}
+                href={buildHref(selectedCategory, selectedDate, "list", selectedSort, searchQuery, exactDayStr)}
                 aria-label="Vista lista"
                 aria-current={viewMode === "list" ? "page" : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
@@ -302,7 +385,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 Lista
               </Link>
               <Link
-                href={buildHref(selectedCategory, selectedDate, "map", selectedSort, searchQuery)}
+                href={buildHref(selectedCategory, selectedDate, "map", selectedSort, searchQuery, exactDayStr)}
                 aria-label="Vista mappa"
                 aria-current={viewMode === "map" ? "page" : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
@@ -327,6 +410,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 event={event}
                 showDescription
                 attendanceCount={attendanceCounts[event.id]}
+                initialSaved={savedEventIds.has(event.id)}
               />
             ))}
           </div>

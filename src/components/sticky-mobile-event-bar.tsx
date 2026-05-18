@@ -18,7 +18,7 @@ import { useToast } from "@/components/toast";
 type AttendanceType = "going" | "interested";
 type AttendanceState = { type: AttendanceType } | null;
 
-export default function StickyMobileEventBar({ eventId }: { eventId: string }) {
+export default function StickyMobileEventBar({ eventId, isPastEvent = false }: { eventId: string; isPastEvent?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [visible, setVisible] = useState(false);
@@ -95,6 +95,22 @@ export default function StickyMobileEventBar({ eventId }: { eventId: string }) {
   const interested = attendance?.type === "interested";
 
   if (!visible) return null;
+
+  if (isPastEvent) {
+    return (
+      <div
+        className="fixed left-0 right-0 z-[45] border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur-sm md:hidden"
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 3.5rem)" }}
+        role="region"
+        aria-label="Stato evento"
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-center gap-2 text-sm font-semibold text-zinc-500">
+          <span aria-hidden="true">🔒</span>
+          Evento concluso
+        </div>
+      </div>
+    );
+  }
 
   return (
     /*

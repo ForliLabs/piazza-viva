@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
 import QRCode from "qrcode";
@@ -10,6 +11,7 @@ type TicketFormProps = {
   eventId: string;
   eventTitle: string;
   price: number | null;
+  isPastEvent?: boolean;
 };
 
 type TicketReceipt = {
@@ -54,7 +56,7 @@ async function hydrateTicketReceipt(ticket: TicketReceipt): Promise<TicketReceip
   }
 }
 
-export default function TicketForm({ eventId, eventTitle, price }: TicketFormProps) {
+export default function TicketForm({ eventId, eventTitle, price, isPastEvent = false }: TicketFormProps) {
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState("");
@@ -154,6 +156,28 @@ export default function TicketForm({ eventId, eventTitle, price }: TicketFormPro
     } finally {
       setLoading(false);
     }
+  }
+
+  if (isPastEvent) {
+    return (
+      <div className="space-y-4 rounded-[28px] border border-zinc-200 bg-zinc-50 p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zinc-200 text-zinc-500 text-xl">
+          ✓
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-xl font-semibold text-zinc-950">Evento concluso</h3>
+          <p className="text-sm text-zinc-600">
+            La prenotazione non è più disponibile. Consulta gli eventi in programma per i prossimi appuntamenti.
+          </p>
+        </div>
+        <Link
+          href="/events"
+          className="inline-block rounded-full border border-zinc-300 px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
+        >
+          Scopri i prossimi eventi
+        </Link>
+      </div>
+    );
   }
 
   if (ticket) {

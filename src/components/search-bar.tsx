@@ -157,10 +157,6 @@ export default function SearchBar() {
       </label>
       <div
         className="relative"
-        role="combobox"
-        aria-expanded={open && query.trim().length > 0}
-        aria-haspopup="listbox"
-        aria-controls={listboxId}
       >
         <svg
           className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
@@ -176,6 +172,10 @@ export default function SearchBar() {
           ref={inputRef}
           id={inputId}
           type="search"
+          role="combobox"
+          aria-expanded={open && query.trim().length > 0}
+          aria-haspopup="listbox"
+          aria-controls={listboxId}
           placeholder="Cerca eventi, luoghi, artisti..."
           value={query}
           onChange={(event) => {

@@ -4,7 +4,7 @@ import DigestSection from "@/components/digest-section";
 import EventCard from "@/components/event-card";
 import RecommendedEvents from "@/components/recommended-events";
 import { WebsiteJsonLd } from "@/components/json-ld";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getUserSavedEventIds } from "@/lib/auth";
 import { categoryMeta, getFeaturedEvents, getWeekendEvents, getAllEvents, getEventCounts, filterEvents, getAttendanceCounts, getUpcomingUserAttendances } from "@/lib/data";
 import { generateDigest } from "@/lib/digest";
 
@@ -41,7 +41,11 @@ export default async function Home() {
   const featuredIds = featuredEvents.map((e) => e.id);
   const weekendIds = weekendEvents.map((e) => e.id);
   const upcomingIds = upcomingUserEvents.map((e) => e.id);
-  const attendanceCounts = await getAttendanceCounts([...new Set([...featuredIds, ...weekendIds, ...upcomingIds])]);
+  const allCardIds = [...new Set([...featuredIds, ...weekendIds, ...upcomingIds])];
+  const [attendanceCounts, savedEventIds] = await Promise.all([
+    getAttendanceCounts(allCardIds),
+    user ? getUserSavedEventIds(user.id, allCardIds) : Promise.resolve(new Set<string>()),
+  ]);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-6 py-10 lg:px-8 lg:py-16">
@@ -132,6 +136,7 @@ export default async function Home() {
                 event={event}
                 showDescription
                 attendanceCount={attendanceCounts[event.id]}
+                initialSaved={savedEventIds.has(event.id)}
               />
             ))}
           </div>
@@ -315,6 +320,7 @@ export default async function Home() {
                 event={event}
                 showDescription
                 attendanceCount={attendanceCounts[event.id]}
+                initialSaved={savedEventIds.has(event.id)}
               />
             ))}
           </div>
@@ -345,6 +351,7 @@ export default async function Home() {
               event={event}
               showDescription
               attendanceCount={attendanceCounts[event.id]}
+              initialSaved={savedEventIds.has(event.id)}
             />
           ))}
         </div>
