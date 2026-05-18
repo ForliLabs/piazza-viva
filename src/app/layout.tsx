@@ -15,6 +15,7 @@ import {
 import SkipNavigation from "@/components/skip-navigation";
 import { ToastProvider } from "@/components/toast";
 import UserMenu from "@/components/user-menu";
+import HeaderNavLinks from "@/components/header-nav-links";
 import MobileSearchSheet from "@/components/mobile-search-sheet";
 import SearchBar from "@/components/search-bar";
 
@@ -52,15 +53,7 @@ export const metadata: Metadata = {
   },
 };
 
-const navigation = [
-  { href: "/events", label: "Eventi" },
-  { href: "/feed", label: "Feed" },
-  { href: "/demand", label: "Richieste" },
-  { href: "/venues", label: "Luoghi" },
-  { href: "/calendar", label: "Calendario" },
-  { href: "/map", label: "Mappa" },
-  { href: "/events/create", label: "Pubblica evento" },
-];
+
 
 export default async function RootLayout({
   children,
@@ -107,15 +100,7 @@ export default async function RootLayout({
                   </div>
                   <nav className="hidden items-center gap-2 lg:flex" aria-label="Navigazione principale">
                     <CitySelector />
-                    {navigation.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950"
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
+                    <HeaderNavLinks />
                     <UserMenu
                       user={user ? { name: user.name, email: user.email, role: user.role } : null}
                     />

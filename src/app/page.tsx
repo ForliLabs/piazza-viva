@@ -95,13 +95,17 @@ export default async function Home() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {featuredEvents.slice(0, 4).map((event) => (
-              <div key={event.id} className="rounded-[24px] border border-white/10 bg-white/8 p-4">
+              <Link
+                key={event.id}
+                href={`/events/${event.id}`}
+                className="rounded-[24px] border border-white/10 bg-white/8 p-4 transition hover:border-white/20 hover:bg-white/15"
+              >
                 <p className="text-xs uppercase tracking-[0.24em] text-white/50">
                   {categoryMeta[event.category].label}
                 </p>
                 <p className="mt-2 text-base font-semibold leading-6">{event.title}</p>
                 <p className="mt-2 text-sm text-white/70">{event.venue}</p>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -368,10 +372,10 @@ export default async function Home() {
         </div>
         <div className="mt-6 lg:mt-0">
           <Link
-            href="/events"
+            href="/map"
             className="inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
           >
-            Esplora tutti gli eventi
+            Apri la mappa
           </Link>
         </div>
       </section>
