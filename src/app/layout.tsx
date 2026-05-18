@@ -15,6 +15,7 @@ import {
 import SkipNavigation from "@/components/skip-navigation";
 import { ToastProvider } from "@/components/toast";
 import UserMenu from "@/components/user-menu";
+import MobileSearchSheet from "@/components/mobile-search-sheet";
 import SearchBar from "@/components/search-bar";
 
 import "./globals.css";
@@ -98,7 +99,9 @@ export default async function RootLayout({
 
                 <div className="flex items-center gap-2">
                   <HeaderPerformanceWidgets isAuthenticated={!!user} userRole={user?.role ?? null} />
-                  {/* Compact search — desktop only, hidden on mobile (bottom nav handles mobile) */}
+                  {/* Search: icon button on mobile/tablet, inline bar on xl+ */}
+                  <MobileSearchSheet />
+                  {/* Compact search — xl+ only; mobile uses MobileSearchSheet above */}
                   <div className="hidden w-56 xl:block 2xl:w-72">
                     <SearchBar />
                   </div>

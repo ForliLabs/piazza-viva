@@ -10,7 +10,14 @@ function buildOptionId(listboxId: string, eventId: string) {
   return `${listboxId}-option-${eventId}`;
 }
 
-export default function SearchBar() {
+interface SearchBarProps {
+  /** Optional callback fired immediately after any internal navigation so that
+   *  parent containers (e.g. MobileSearchSheet) can close themselves even when
+   *  only the search-params portion of the URL changes (same pathname). */
+  onNavigate?: () => void;
+}
+
+export default function SearchBar({ onNavigate }: SearchBarProps = {}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<EventRecord[]>([]);
   const [open, setOpen] = useState(false);
@@ -112,6 +119,7 @@ export default function SearchBar() {
     if (date) params.set("date", date);
     router.push(`/events?${params.toString()}`);
     closeResults();
+    onNavigate?.();
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -133,6 +141,7 @@ export default function SearchBar() {
       if (activeIndex >= 0 && results[activeIndex]) {
         router.push(`/events/${results[activeIndex].id}`);
         closeResults();
+        onNavigate?.();
       } else {
         handleNavigateToSearch();
       }
@@ -251,7 +260,7 @@ export default function SearchBar() {
                     role="option"
                     aria-selected={activeIndex === index}
                     href={`/events/${event.id}`}
-                    onClick={closeResults}
+                    onClick={() => { closeResults(); onNavigate?.(); }}
                     onMouseEnter={() => setSelectedIndex(index)}
                     className={`flex items-start gap-3 px-4 py-3 transition hover:bg-zinc-50 ${
                       activeIndex === index ? "bg-zinc-50" : ""

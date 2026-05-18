@@ -62,3 +62,32 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/**
+ * Stretched-link — Bootstrap-style full-card link overlay.
+ *
+ * Apply to an <a> inside a `position: relative` card container. The ::after
+ * pseudo-element expands to cover the whole card (z-index: 10), making every
+ * non-interactive part of the card clickable while preserving z-index 20+
+ * elements (e.g. QuickSaveButton) as separate interactive targets.
+ */
+.stretched-link {
+  position: static; /* let ::after position against the nearest relative ancestor */
+}
+.stretched-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
+/**
+ * filter-scroll — horizontally scrollable filter pill rows (mobile only).
+ * Applied via JS class; lg:flex-wrap on the same element overrides on desktop.
+ */
+.filter-scroll {
+  scrollbar-width: none;
+}
+.filter-scroll::-webkit-scrollbar {
+  display: none;
+}

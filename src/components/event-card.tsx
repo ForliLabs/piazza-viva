@@ -38,9 +38,18 @@ export default function EventCard({
         ? "Verificato"
         : null;
 
+  /**
+   * Accessibility: the outer element is a plain `<div>` (not a `<Link>`) so
+   * the QuickSaveButton is never a nested interactive control inside an anchor.
+   *
+   * Full-card keyboard/click navigation is provided by the stretched-link
+   * pattern: the title `<Link>` carries the accessible name and its `::after`
+   * pseudo-element (z-index: 10, via the .stretched-link CSS class) covers the
+   * entire card. QuickSaveButton stays at z-20, remaining independently
+   * tappable above the stretched-link overlay.
+   */
   return (
-    <Link
-      href={`/events/${event.id}`}
+    <div
       className="group relative flex h-full flex-col overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
     >
       <div
@@ -66,7 +75,10 @@ export default function EventCard({
           </span>
         ) : <span className="relative z-10 h-7" aria-hidden="true" />}
         <p className="relative z-10 text-xs text-white/70">{event.venue}</p>
-        {/* Quick-save button: top-right overlay. Stops Link navigation via stopPropagation */}
+        {/*
+          QuickSaveButton sits at z-20, above the stretched-link ::after at z-10,
+          so it remains an independent tap target regardless of card-link clicks.
+        */}
         <div className="absolute right-3 top-3 z-20">
           <QuickSaveButton eventId={event.id} eventTitle={event.title} initialSaved={initialSaved} />
         </div>
@@ -91,7 +103,19 @@ export default function EventCard({
 
         <div className="space-y-2">
           <h3 className="text-xl font-semibold text-zinc-950 transition group-hover:text-rose-700">
-            {event.title}
+            {/*
+              Stretched link: this anchor is the sole interactive element that
+              represents the card navigation. The .stretched-link CSS class adds
+              an ::after pseudo-element covering the full card (inset-0, z-10),
+              making every non-interactive part of the card a click target.
+              The accessible name is derived from the visible title text.
+            */}
+            <Link
+              href={`/events/${event.id}`}
+              className="stretched-link rounded-sm focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              {event.title}
+            </Link>
           </h3>
           <p className="text-sm font-medium text-zinc-700">
             {formatEventCardDate(event.startDate)}
@@ -107,7 +131,7 @@ export default function EventCard({
         </div>
 
         <div className={`mt-auto flex items-center gap-2 pt-2 ${attendanceCount != null && attendanceCount >= 3 ? "justify-between" : "justify-start"}`}>
-          <span className="text-sm font-semibold text-rose-700">
+          <span className="text-sm font-semibold text-rose-700" aria-hidden="true">
             Scopri l&apos;evento →
           </span>
           {attendanceCount != null && attendanceCount >= 3 ? (
@@ -120,6 +144,7 @@ export default function EventCard({
           ) : null}
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
+

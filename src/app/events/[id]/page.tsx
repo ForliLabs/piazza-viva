@@ -119,6 +119,29 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               {event.title}
             </h1>
 
+            {/*
+              Mobile-only: a single honest scroll CTA placed near the top of
+              the page so the primary action area is reachable in one tap.
+              Two separate buttons previously both targeted #event-actions,
+              creating an ambiguous "Partecipa / Mi interessa" choice that did
+              not reflect the actual diversity of actions below (ticket, RSVP,
+              save…).  A single CTA with accurate copy removes the false promise.
+              Hidden on md+ where EventActions is already above the fold.
+            */}
+            {!isPastEvent ? (
+              <div className="md:hidden">
+                <a
+                  href="#event-actions"
+                  className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                >
+                  Scegli come partecipare
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </a>
+              </div>
+            ) : null}
+
             {/* Mobile-only: image preview early for context */}
             <EventHeroImage
               imageUrl={event.imageUrl}
@@ -159,7 +182,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
           <div className="mt-8 flex flex-col gap-6">
             <LiveEventStatus eventId={event.id} />
-            <EventActions eventId={event.id} isPastEvent={isPastEvent} />
+            {/* id="event-actions" is the anchor target for the mobile quick-CTA buttons above */}
+            <div id="event-actions">
+              <EventActions eventId={event.id} isPastEvent={isPastEvent} />
+            </div>
             {/* Sentinel: StickyMobileEventBar observes this to know when actions are off-screen */}
             <div id="event-actions-sentinel" aria-hidden="true" />
             <ShareButtons
