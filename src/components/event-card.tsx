@@ -27,6 +27,12 @@ export default function EventCard({
   const displayImage = event.imageUrl || getCategoryFallbackImage(event.category, event.id);
   const relativeLabel = formatRelativeDay(event.startDate);
   const variant = getRelativeDayVariant(event.startDate);
+  const sourceLabel =
+    event.source === "scraped"
+      ? "Importato"
+      : event.source === "verified"
+        ? "Verificato"
+        : null;
 
   return (
     <Link
@@ -50,9 +56,11 @@ export default function EventCard({
             <div className="absolute inset-0 rounded-t-[28px] bg-black/30" />
           ) : null}
         </div>
-        <span className="relative z-10 w-fit rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] backdrop-blur-sm">
-          PiazzaViva
-        </span>
+        {sourceLabel ? (
+          <span className="relative z-10 w-fit rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] backdrop-blur-sm">
+            {sourceLabel}
+          </span>
+        ) : <span className="relative z-10 h-7" aria-hidden="true" />}
         <p className="relative z-10 text-xs text-white/70">{event.venue}</p>
       </div>
 

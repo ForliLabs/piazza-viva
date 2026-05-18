@@ -181,3 +181,30 @@ export function ProfilePageSkeleton() {
     </div>
   );
 }
+
+export function CalendarPageSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-40 w-full rounded-[36px]" />
+      <SkeletonBlock className="h-12 w-64 rounded-full" />
+      <div className="grid grid-cols-7 gap-2">
+        {Array.from({ length: 35 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-20 w-full rounded-[20px]" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function VenuesPageSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-10 lg:px-8 lg:py-14">
+      <SkeletonBlock className="h-44 w-full rounded-[36px]" />
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-48 w-full rounded-[28px]" />
+        ))}
+      </div>
+    </div>
+  );
+}
