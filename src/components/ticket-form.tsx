@@ -297,9 +297,9 @@ export default function TicketForm({ eventId, eventTitle, price, isPastEvent = f
         </div>
         <p className="text-xs leading-6 text-zinc-500">
           {type === "student"
-            ? "Lo sconto studenti viene verificato lato server e potrà essere richiesto anche all&apos;ingresso."
+            ? "Lo sconto studenti viene verificato lato server e potrà essere richiesto anche all'ingresso."
             : type === "group"
-              ? "Perfetto per prenotazioni condivise: riceverai comunque un codice univoco da mostrare all&apos;ingresso."
+              ? "Perfetto per prenotazioni condivise: riceverai comunque un codice univoco da mostrare all'ingresso."
               : "Seleziona il tipo corretto per vedere subito il totale aggiornato."}
         </p>
       </div>

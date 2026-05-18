@@ -287,8 +287,19 @@ export default function SearchBar() {
               </button>
             </div>
           ) : (
-            <div className="px-4 py-6 text-center text-sm text-zinc-500">
-              {loading ? "Ricerca in corso..." : "Nessun risultato per la tua ricerca."}
+            <div className="px-4 py-5 text-center">
+              <p className="text-sm text-zinc-500">
+                {loading ? "Ricerca in corso..." : `Nessun risultato per "${query}".`}
+              </p>
+              {!loading && (
+                <button
+                  type="button"
+                  onClick={handleNavigateToSearch}
+                  className="mt-2 text-sm font-semibold text-rose-700 transition hover:underline"
+                >
+                  Sfoglia tutti gli eventi →
+                </button>
+              )}
             </div>
           )}
         </div>
