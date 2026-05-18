@@ -412,4 +412,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
 
 ## License
 
-Private — All rights reserved.
+Source code is publicly available. No open-source license has been selected yet.
