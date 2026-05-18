@@ -5,6 +5,9 @@ import { getCategoryFallbackImage } from "@/lib/category-images";
 import {
   formatEventCardDate,
   formatPrice,
+  formatRelativeDay,
+  getRelativeDayVariant,
+  relativeDayBadgeStyles,
   getCategoryMeta,
   type EventRecord,
 } from "@/lib/types";
@@ -12,14 +15,18 @@ import {
 type EventCardProps = {
   event: EventRecord;
   showDescription?: boolean;
+  attendanceCount?: number;
 };
 
 export default function EventCard({
   event,
   showDescription = false,
+  attendanceCount,
 }: EventCardProps) {
   const category = getCategoryMeta(event.category);
   const displayImage = event.imageUrl || getCategoryFallbackImage(event.category, event.id);
+  const relativeLabel = formatRelativeDay(event.startDate);
+  const variant = getRelativeDayVariant(event.startDate);
 
   return (
     <Link
@@ -59,6 +66,11 @@ export default function EventCard({
           <span className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-semibold text-zinc-700">
             {formatPrice(event.price)}
           </span>
+          <span
+            className={`rounded-full border px-3 py-1 text-xs font-semibold ${relativeDayBadgeStyles[variant]}`}
+          >
+            {relativeLabel}
+          </span>
         </div>
 
         <div className="space-y-2">
@@ -78,8 +90,18 @@ export default function EventCard({
           ) : null}
         </div>
 
-        <div className="mt-auto pt-2 text-sm font-semibold text-rose-700">
-          Scopri l&apos;evento →
+        <div className={`mt-auto flex items-center gap-2 pt-2 ${attendanceCount != null && attendanceCount >= 3 ? "justify-between" : "justify-start"}`}>
+          <span className="text-sm font-semibold text-rose-700">
+            Scopri l&apos;evento →
+          </span>
+          {attendanceCount != null && attendanceCount >= 3 ? (
+            <span className="flex items-center gap-1 text-xs font-medium text-zinc-500">
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+              </svg>
+              {attendanceCount} partecipanti
+            </span>
+          ) : null}
         </div>
       </div>
     </Link>

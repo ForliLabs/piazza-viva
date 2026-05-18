@@ -9,9 +9,13 @@ import {
   formatEventTime,
   formatEventSchedule,
   formatPrice,
+  formatRelativeDay,
+  getRelativeDayVariant,
+  relativeDayBadgeStyles,
   type EventCategory,
   type EventRecord,
   type CreateEventInput,
+  type RelativeDayVariant,
 } from "@/lib/types";
 
 export {
@@ -22,8 +26,11 @@ export {
   formatEventTime,
   formatEventSchedule,
   formatPrice,
+  formatRelativeDay,
+  getRelativeDayVariant,
+  relativeDayBadgeStyles,
 };
-export type { EventCategory, EventRecord, CreateEventInput };
+export type { EventCategory, EventRecord, CreateEventInput, RelativeDayVariant };
 
 function prismaEventToRecord(event: PrismaEvent): EventRecord {
   return {
@@ -851,3 +858,50 @@ export async function createEventSeries(
 
   return { seriesId, events: events.map(prismaEventToRecord) };
 }
+
+/**
+ * Fetch the "going" attendance count for a batch of events.
+ * Returns a map of eventId → count. Events with zero attendances are omitted.
+ *
+ * @param eventIds - The list of event IDs to query.
+ */
+export async function getAttendanceCounts(eventIds: string[]): Promise<Record<string, number>> {
+  if (eventIds.length === 0) return {};
+
+  const rows = await prisma.eventAttendance.groupBy({
+    by: ["eventId"],
+    where: { eventId: { in: eventIds }, type: "going" },
+    _count: { id: true },
+  });
+
+  return Object.fromEntries(rows.map((r) => [r.eventId, r._count.id]));
+}
+
+/**
+ * Fetch the upcoming events that an authenticated user has marked as "going".
+ * Only returns published events with a start date in the future.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param limit - Maximum number of events to return (default 6).
+ */
+export async function getUpcomingUserAttendances(
+  userId: string,
+  limit = 6,
+): Promise<EventRecord[]> {
+  const attendances = await prisma.eventAttendance.findMany({
+    where: {
+      userId,
+      type: "going",
+      event: {
+        startDate: { gte: new Date() },
+        status: "published",
+      },
+    },
+    include: { event: true },
+    orderBy: { event: { startDate: "asc" } },
+    take: limit,
+  });
+
+  return attendances.map((a) => prismaEventToRecord(a.event));
+}
+

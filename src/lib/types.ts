@@ -232,35 +232,99 @@ export function formatPrice(price: number | null) {
 
 const italianDays = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
 
+/** Temporal bucket for styling relative day badges. */
+export type RelativeDayVariant = "today" | "tomorrow" | "week" | "future" | "past";
+
+/**
+ * Extract year/month(1-indexed)/day/hour components of a Date in the Europe/Rome
+ * timezone, regardless of the server's local timezone.  This ensures relative-day
+ * logic is always evaluated from a Roman citizen's perspective.
+ */
+function getRomeComponents(date: Date): { year: number; month: number; day: number; hour: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(date);
+
+  const get = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((p) => p.type === type)?.value ?? 0);
+
+  return {
+    year: get("year"),
+    month: get("month"),        // 1-indexed
+    day: get("day"),
+    hour: get("hour") % 24,    // hour12:false may produce 24 at midnight
+  };
+}
+
 /**
  * Return a human-friendly Italian relative day label for an event date.
  *
- * Examples: "Oggi pomeriggio", "Domani sera", "Sabato", "Tra 3 giorni".
+ * All day/hour comparisons are performed in the Europe/Rome timezone so that
+ * results are stable regardless of the server's local timezone.
+ *
+ * Examples: "Oggi pomeriggio", "Domani sera", "Sabato", "Tra 3 giorni", "Concluso".
  * @param dateStr - ISO date string of the event.
  * @param now - Reference "now" date (defaults to `new Date()`).
  */
 export function formatRelativeDay(dateStr: string, now: Date = new Date()): string {
   const date = new Date(dateStr);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const eventDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const diffMs = eventDay.getTime() - today.getTime();
-  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
-  const hour = date.getHours();
+  const nowRome = getRomeComponents(now);
+  const dateRome = getRomeComponents(date);
+
+  // Use UTC midnight values so the diff is purely calendar-day based
+  const nowMidnight = Date.UTC(nowRome.year, nowRome.month - 1, nowRome.day);
+  const dateMidnight = Date.UTC(dateRome.year, dateRome.month - 1, dateRome.day);
+  const diffDays = Math.round((dateMidnight - nowMidnight) / (1000 * 60 * 60 * 24));
+
+  if (diffDays < 0) return "Concluso";
+
+  const hour = dateRome.hour;
   const timeOfDay = hour < 12 ? "mattina" : hour < 18 ? "pomeriggio" : "sera";
 
-  if (diffDays === 0) {
-    return `Oggi ${timeOfDay}`;
+  if (diffDays === 0) return `Oggi ${timeOfDay}`;
+  if (diffDays === 1) return `Domani ${timeOfDay}`;
+  if (diffDays <= 6) {
+    // Derive the day-of-week in Rome by creating a UTC noon proxy for that Rome date
+    const romeNoon = new Date(Date.UTC(dateRome.year, dateRome.month - 1, dateRome.day, 12));
+    return italianDays[romeNoon.getUTCDay()];
   }
-  if (diffDays === 1) {
-    return `Domani ${timeOfDay}`;
-  }
-  if (diffDays >= 2 && diffDays <= 6) {
-    return italianDays[date.getDay()];
-  }
-  if (diffDays > 6) {
-    return `Tra ${diffDays} giorni`;
-  }
-  // Past events
-  return italianDays[date.getDay()];
+  return `Tra ${diffDays} giorni`;
 }
+
+/**
+ * Determine the temporal variant for an event date, used for badge styling.
+ * All comparisons use the Europe/Rome timezone.
+ * @param dateStr - ISO date string of the event.
+ * @param now - Reference "now" date (defaults to `new Date()`).
+ */
+export function getRelativeDayVariant(dateStr: string, now: Date = new Date()): RelativeDayVariant {
+  const date = new Date(dateStr);
+
+  const nowRome = getRomeComponents(now);
+  const dateRome = getRomeComponents(date);
+
+  const nowMidnight = Date.UTC(nowRome.year, nowRome.month - 1, nowRome.day);
+  const dateMidnight = Date.UTC(dateRome.year, dateRome.month - 1, dateRome.day);
+  const diffDays = Math.round((dateMidnight - nowMidnight) / (1000 * 60 * 60 * 24));
+
+  if (diffDays < 0) return "past";
+  if (diffDays === 0) return "today";
+  if (diffDays === 1) return "tomorrow";
+  if (diffDays <= 6) return "week";
+  return "future";
+}
+
+/** Tailwind classes for each relative day variant badge. */
+export const relativeDayBadgeStyles: Record<RelativeDayVariant, string> = {
+  today: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  tomorrow: "border-sky-200 bg-sky-50 text-sky-800",
+  week: "border-violet-200 bg-violet-50 text-violet-800",
+  future: "border-zinc-200 bg-zinc-50 text-zinc-600",
+  past: "border-zinc-200 bg-zinc-100 text-zinc-400",
+};

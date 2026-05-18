@@ -5,7 +5,7 @@ import EventCard from "@/components/event-card";
 import RecommendedEvents from "@/components/recommended-events";
 import { WebsiteJsonLd } from "@/components/json-ld";
 import { getCurrentUser } from "@/lib/auth";
-import { categoryMeta, getFeaturedEvents, getWeekendEvents, getAllEvents, getEventCounts, filterEvents } from "@/lib/data";
+import { categoryMeta, getFeaturedEvents, getWeekendEvents, getAllEvents, getEventCounts, filterEvents, getAttendanceCounts, getUpcomingUserAttendances } from "@/lib/data";
 import { generateDigest } from "@/lib/digest";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,8 @@ const showcaseCategories = [
   "sport",
   "universita",
   "famiglia",
+  "tradizione",
+  "social",
 ] as const;
 
 export default async function Home() {
@@ -28,9 +30,18 @@ export default async function Home() {
     getAllEvents(),
   ]);
 
+  // For authenticated users: fetch upcoming events they've RSVP'd "going" to
+  const upcomingUserEvents = user ? await getUpcomingUserAttendances(user.id) : [];
+
   const categoryCounts = getEventCounts(allEvents);
   const todayCount = filterEvents(allEvents, "tutti", "oggi").length;
   const onboardingHref = user ? "/profile" : "/auth/register";
+
+  // Batch attendance counts for the featured/weekend event cards
+  const featuredIds = featuredEvents.map((e) => e.id);
+  const weekendIds = weekendEvents.map((e) => e.id);
+  const upcomingIds = upcomingUserEvents.map((e) => e.id);
+  const attendanceCounts = await getAttendanceCounts([...new Set([...featuredIds, ...weekendIds, ...upcomingIds])]);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-6 py-10 lg:px-8 lg:py-16">
@@ -92,54 +103,128 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="rounded-[36px] border border-zinc-200 bg-white px-8 py-10 shadow-sm lg:px-12">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-3">
-            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
-              Primo accesso
-            </p>
-            <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
-              Inizia a usare PiazzaViva in tre mosse
-            </h2>
-            <p className="max-w-2xl text-sm leading-7 text-zinc-600">
-              La piattaforma funziona meglio quando ti accompagna dal primo click: account, preferenze e primi eventi da salvare.
-            </p>
+      {upcomingUserEvents.length > 0 ? (
+        /* Authenticated users with upcoming RSVP'd events see their personal agenda */
+        <section className="space-y-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-3">
+              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
+                I tuoi prossimi eventi
+              </p>
+              <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
+                Ciao{user?.name ? `, ${user.name.split(" ")[0]}` : ""}! Ecco dove sarai presto
+              </h2>
+              <p className="max-w-2xl text-sm leading-6 text-zinc-600">
+                Gli eventi che hai salvato come &ldquo;Partecipo&rdquo; ti aspettano.
+              </p>
+            </div>
+            <Link
+              href="/profile"
+              className="rounded-full border border-zinc-300 px-6 py-3 text-center text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+            >
+              Il tuo profilo →
+            </Link>
           </div>
-          <Link
-            href={onboardingHref}
-            className="rounded-full bg-zinc-950 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-zinc-800"
-          >
-            {user ? "Completa il profilo" : "Crea il tuo account"}
-          </Link>
-        </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          {[
-            {
-              step: "01",
-              title: user ? "Rientra quando vuoi" : "Crea il tuo account",
-              body: user
-                ? "Accedi una volta e ritrova interessi, follow e partecipazioni su ogni dispositivo."
-                : "Registrati in meno di un minuto per salvare preferenze, seguire luoghi e gestire i tuoi eventi.",
-            },
-            {
-              step: "02",
-              title: "Scegli i tuoi interessi",
-              body: "Seleziona musica, cultura, cibo, sport e altro per ricevere suggerimenti utili invece di un catalogo generico.",
-            },
-            {
-              step: "03",
-              title: "Salva e condividi gli eventi",
-              body: "Segna “Partecipo” o “Mi interessa”, aggiungi al calendario e resta sincronizzato con la tua settimana.",
-            },
-          ].map((item) => (
-            <article key={item.step} className="rounded-[28px] bg-zinc-50 p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-zinc-400">Step {item.step}</p>
-              <h3 className="mt-3 text-xl font-semibold text-zinc-950">{item.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-zinc-600">{item.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {upcomingUserEvents.map((event) => (
+              <EventCard
+                key={event.id}
+                event={event}
+                showDescription
+                attendanceCount={attendanceCounts[event.id]}
+              />
+            ))}
+          </div>
+          <div className="flex justify-center">
+            <Link
+              href="/events"
+              className="rounded-full border border-zinc-300 px-6 py-3 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+            >
+              Scopri altri eventi →
+            </Link>
+          </div>
+        </section>
+      ) : user ? (
+        /* Authenticated user with no upcoming RSVPs — empty agenda state */
+        <section className="rounded-[36px] border border-dashed border-zinc-300 bg-white px-8 py-12 shadow-sm lg:px-12">
+          <div className="flex flex-col items-center gap-6 text-center sm:gap-8">
+            <div className="text-5xl" aria-hidden="true">📅</div>
+            <div className="space-y-3">
+              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
+                Nessun evento in agenda
+              </p>
+              <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
+                Ciao{user.name ? `, ${user.name.split(" ")[0]}` : ""}! La tua agenda è ancora libera
+              </h2>
+              <p className="mx-auto max-w-xl text-sm leading-7 text-zinc-600">
+                Segna il prossimo evento come &ldquo;Partecipo&rdquo; e lo troverai qui ogni volta che torni.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link
+                href="/events"
+                className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
+              >
+                Scopri gli eventi
+              </Link>
+              <Link
+                href="/profile"
+                className="rounded-full border border-zinc-300 px-6 py-3 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+              >
+                Il tuo profilo →
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : (
+        /* Onboarding CTA for guests */
+        <section className="rounded-[36px] border border-zinc-200 bg-white px-8 py-10 shadow-sm lg:px-12">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-3">
+              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-rose-700">
+                Primo accesso
+              </p>
+              <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
+                Inizia a usare PiazzaViva in tre mosse
+              </h2>
+              <p className="max-w-2xl text-sm leading-7 text-zinc-600">
+                La piattaforma funziona meglio quando ti accompagna dal primo click: account, preferenze e primi eventi da salvare.
+              </p>
+            </div>
+            <Link
+              href={onboardingHref}
+              className="rounded-full bg-zinc-950 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-zinc-800"
+            >
+              Crea il tuo account
+            </Link>
+          </div>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {[
+              {
+                step: "01",
+                title: "Crea il tuo account",
+                body: "Registrati in meno di un minuto per salvare preferenze, seguire luoghi e gestire i tuoi eventi.",
+              },
+              {
+                step: "02",
+                title: "Scegli i tuoi interessi",
+                body: "Seleziona musica, cultura, cibo, sport e altro per ricevere suggerimenti utili invece di un catalogo generico.",
+              },
+              {
+                step: "03",
+                title: "Salva e condividi gli eventi",
+                body: "Segna “Partecipo” o “Mi interessa”, aggiungi al calendario e resta sincronizzato con la tua settimana.",
+              },
+            ].map((item) => (
+              <article key={item.step} className="rounded-[28px] bg-zinc-50 p-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-zinc-400">Step {item.step}</p>
+                <h3 className="mt-3 text-xl font-semibold text-zinc-950">{item.title}</h3>
+                <p className="mt-3 text-sm leading-6 text-zinc-600">{item.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -156,7 +241,7 @@ export default async function Home() {
           </p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-4">
           {showcaseCategories.map((category) => (
             <Link
               key={category}
@@ -225,7 +310,12 @@ export default async function Home() {
           </div>
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             {weekendEvents.map((event) => (
-              <EventCard key={event.id} event={event} showDescription />
+              <EventCard
+                key={event.id}
+                event={event}
+                showDescription
+                attendanceCount={attendanceCounts[event.id]}
+              />
             ))}
           </div>
         </section>
@@ -250,7 +340,12 @@ export default async function Home() {
 
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {featuredEvents.map((event) => (
-            <EventCard key={event.id} event={event} showDescription />
+            <EventCard
+              key={event.id}
+              event={event}
+              showDescription
+              attendanceCount={attendanceCounts[event.id]}
+            />
           ))}
         </div>
       </section>

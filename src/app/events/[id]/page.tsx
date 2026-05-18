@@ -6,6 +6,7 @@ import EventActions from "@/components/event-actions";
 import EventCard from "@/components/event-card";
 import EventDetailMap from "@/components/event-detail-map";
 import EventHeroImage from "@/components/event-hero-image";
+import StickyMobileEventBar from "@/components/sticky-mobile-event-bar";
 import TicketForm from "@/components/ticket-form";
 import ShareButtons from "@/components/share-buttons";
 import LiveEventStatus from "@/components/live-event-status";
@@ -24,6 +25,7 @@ import {
   getEventById,
   getRelatedEvents,
   getSeriesEvents,
+  getAttendanceCounts,
 } from "@/lib/data";
 type EventDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -64,13 +66,23 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     notFound();
   }
 
-  const relatedEvents = await getRelatedEvents(event.id, event.category, 3);
+  // Parallelise independent data fetches — event is required first since its
+  // fields (category, seriesId, organizerId) drive the other queries.
+  const [relatedEvents, seriesEvents, user] = await Promise.all([
+    getRelatedEvents(event.id, event.category, 3),
+    event.seriesId ? getSeriesEvents(event.seriesId) : Promise.resolve([] as Awaited<ReturnType<typeof getSeriesEvents>>),
+    getCurrentUser(),
+  ]);
+
+  // Second parallel round: attendance counts (needs relatedEvents) + follow state (needs user)
+  const [relatedAttendanceCounts, organizerFollowing] = await Promise.all([
+    getAttendanceCounts(relatedEvents.map((e) => e.id)),
+    user && event.organizerId
+      ? isFollowing(user.id, "organizer", event.organizerId)
+      : Promise.resolve(false),
+  ]);
+
   const category = getCategoryMeta(event.category);
-  const seriesEvents = event.seriesId ? await getSeriesEvents(event.seriesId) : [];
-  const user = await getCurrentUser();
-  const organizerFollowing = user && event.organizerId
-    ? await isFollowing(user.id, "organizer", event.organizerId)
-    : false;
   const isPastEvent = new Date(event.startDate) < new Date();
 
   return (
@@ -143,6 +155,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           <div className="mt-8 flex flex-col gap-6">
             <LiveEventStatus eventId={event.id} />
             <EventActions eventId={event.id} />
+            {/* Sentinel: StickyMobileEventBar observes this to know when actions are off-screen */}
+            <div id="event-actions-sentinel" aria-hidden="true" />
             <ShareButtons
               title={event.title}
               url={`${process.env.NEXT_PUBLIC_BASE_URL || "https://piazzaviva.it"}/events/${event.id}`}
@@ -290,10 +304,17 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         </div>
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {relatedEvents.map((relatedEvent) => (
-            <EventCard key={relatedEvent.id} event={relatedEvent} />
+            <EventCard
+              key={relatedEvent.id}
+              event={relatedEvent}
+              attendanceCount={relatedAttendanceCounts[relatedEvent.id]}
+            />
           ))}
         </div>
       </section>
+
+      {/* Mobile-only sticky action bar — appears when EventActions scrolls above viewport */}
+      <StickyMobileEventBar eventId={event.id} />
     </div>
   );
 }
