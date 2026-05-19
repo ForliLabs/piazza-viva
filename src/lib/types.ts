@@ -67,6 +67,8 @@ export type CreateEventInput = {
   longitude?: number;
   capacity?: number;
   organizerId?: string;
+  seriesName?: string;
+  recurrenceRule?: string;
 };
 
 /**

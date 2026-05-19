@@ -1,5 +1,13 @@
 import { getCurrentUser } from "@/lib/auth";
-import { createEvent, filterEvents, getAllEvents, normalizeCategory, normalizeDateFilter } from "@/lib/data";
+import {
+  createEvent,
+  createEventSeries,
+  filterEvents,
+  getAllEvents,
+  normalizeCategory,
+  normalizeDateFilter,
+} from "@/lib/data";
+import { generateSeriesDatesFromRule, isSupportedRecurrenceRule } from "@/lib/recurrence";
 import { validateEventInput } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +38,43 @@ export async function POST(request: Request) {
       return Response.json({ error: validation.error }, { status: 400 });
     }
 
-    const event = await createEvent({
+    const seriesName = typeof body.seriesName === "string" ? body.seriesName.trim() : "";
+    const recurrenceRule = typeof body.recurrenceRule === "string" ? body.recurrenceRule.trim() : "";
+
+    const baseInput = {
       ...validation.data,
       category: validation.data.category as Parameters<typeof createEvent>[0]["category"],
       organizer: user.name?.trim() || user.email,
       organizerInfo: `Evento pubblicato da ${user.name?.trim() || user.email} su PiazzaViva.`,
       organizerId: user.id,
-    });
+    };
+
+    const eventResult =
+      seriesName && recurrenceRule
+        ? (() => {
+            if (!isSupportedRecurrenceRule(recurrenceRule)) {
+              throw new Error("La regola di ricorrenza non è supportata.");
+            }
+
+            const instances = generateSeriesDatesFromRule(
+              new Date(validation.data.startDate),
+              validation.data.endDate ? new Date(validation.data.endDate) : null,
+              recurrenceRule,
+            );
+
+            return createEventSeries(
+              {
+                ...baseInput,
+                seriesName,
+                recurrenceRule,
+              },
+              instances,
+            );
+          })()
+        : createEvent(baseInput);
+
+    const result = await eventResult;
+    const event = "events" in result ? result.events[0] : result;
 
     // Emit domain event
     const { emit } = await import("@/lib/events");
@@ -46,7 +84,13 @@ export async function POST(request: Request) {
       organizerId: event.organizerId || undefined,
     });
 
-    return Response.json({ event }, { status: 201 });
+    return Response.json(
+      {
+        event,
+        series: "events" in result ? { id: result.seriesId, count: result.events.length } : null,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     return Response.json(
       {

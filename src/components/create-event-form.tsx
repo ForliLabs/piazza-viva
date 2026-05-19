@@ -2,7 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
+
 import ImageUpload from "@/components/image-upload";
+import RecurrenceSettings, {
+  buildRecurrencePayload,
+  createRecurrenceState,
+  validateRecurrenceState,
+} from "@/components/recurrence-settings";
 import { useToast } from "@/components/toast";
 
 type FormState = {
@@ -96,13 +102,15 @@ export default function CreateEventForm() {
   const router = useRouter();
   const toast = useToast();
   const [form, setForm] = useState<FormState>(initialState);
+  const [recurrence, setRecurrence] = useState(() => createRecurrenceState());
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
 
+  const recurrenceError = validateRecurrenceState(recurrence);
   const isValid = useMemo(
-    () => Object.keys(validate(form)).length === 0,
-    [form],
+    () => Object.keys(validate(form)).length === 0 && !recurrenceError,
+    [form, recurrenceError],
   );
 
   function updateField<Key extends keyof FormState>(key: Key, value: FormState[Key]) {
@@ -110,14 +118,27 @@ export default function CreateEventForm() {
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
   }
 
+  function updateRecurrence<Key extends keyof ReturnType<typeof createRecurrenceState>>(
+    key: Key,
+    value: ReturnType<typeof createRecurrenceState>[Key],
+  ) {
+    setRecurrence((current) => ({ ...current, [key]: value }));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors = validate(form);
+    const recurrencePayload = buildRecurrencePayload(recurrence);
     setFieldErrors(nextErrors);
     setError(null);
 
     if (Object.keys(nextErrors).length > 0) {
       setError("Controlla i campi evidenziati prima di pubblicare l'evento.");
+      return;
+    }
+
+    if (recurrence.enabled && (!recurrencePayload || recurrenceError)) {
+      setError(recurrenceError || "Completa i dettagli della serie ricorrente.");
       return;
     }
 
@@ -139,16 +160,26 @@ export default function CreateEventForm() {
           image: form.immagine,
           imageUrl: form.imageUrl || undefined,
           capacity: form.capacity ? Number(form.capacity) : undefined,
+          ...recurrencePayload,
         }),
       });
 
-      const payload = (await response.json()) as { error?: string; event?: { id: string } };
+      const payload = (await response.json()) as {
+        error?: string;
+        event?: { id: string };
+        series?: { id: string; count: number } | null;
+      };
       if (!response.ok || !payload.event) {
         throw new Error(payload.error || "Non siamo riusciti a pubblicare l'evento.");
       }
 
       setForm(initialState);
-      toast.success("Evento pubblicato con successo.");
+      setRecurrence(createRecurrenceState());
+      toast.success(
+        payload.series
+          ? `Serie pubblicata con ${payload.series.count} date.`
+          : "Evento pubblicato con successo.",
+      );
       router.push(`/events/${payload.event.id}`);
       router.refresh();
     } catch (submissionError) {
@@ -168,7 +199,7 @@ export default function CreateEventForm() {
       <div className="rounded-[24px] bg-zinc-50 p-5 text-sm leading-6 text-zinc-600">
         <p className="font-semibold text-zinc-950">Cosa succede dopo?</p>
         <p className="mt-2">
-          Inserisci i dettagli principali, aggiungi un&apos;immagine o una nota visiva e pubblica. Potrai poi condividere il link dell&apos;evento o aggiornarlo in dashboard.
+          Inserisci i dettagli principali, aggiungi un&apos;immagine o una nota visiva e pubblica. Se vuoi, puoi trasformare subito l&apos;evento in una serie ricorrente pronta per dashboard e pagina dettaglio.
         </p>
       </div>
 
@@ -318,6 +349,14 @@ export default function CreateEventForm() {
         {fieldErrors.indirizzo ? <p id="event-address-error" className="text-sm text-red-600">{fieldErrors.indirizzo}</p> : null}
       </label>
 
+      <RecurrenceSettings
+        value={recurrence}
+        onChange={updateRecurrence}
+        startDate={form.dataOra}
+        endDate={form.dataOraFine}
+        helperText="La prima data rimane quella che stai pubblicando ora: le successive verranno create automaticamente in base alla cadenza scelta."
+      />
+
       <ImageUpload currentUrl={form.imageUrl || null} onUpload={(url) => updateField("imageUrl", url)} />
 
       <label className="block space-y-2 text-sm font-medium text-zinc-700" htmlFor="event-visual-note">
@@ -346,7 +385,7 @@ export default function CreateEventForm() {
           disabled={loading || !isValid}
           className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
         >
-          {loading ? "Pubblicazione in corso..." : "Pubblica evento"}
+          {loading ? "Pubblicazione in corso..." : recurrence.enabled ? "Crea serie" : "Pubblica evento"}
         </button>
       </div>
     </form>

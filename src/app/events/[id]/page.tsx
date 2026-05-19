@@ -31,6 +31,7 @@ import {
   getSeriesEvents,
   getAttendanceCounts,
 } from "@/lib/data";
+import { describeRecurrenceRule } from "@/lib/recurrence";
 import { getEventCapacityInfo } from "@/lib/waitlist";
 type EventDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -333,6 +334,11 @@ export default async function EventDetailPage({ params, searchParams }: EventDet
                 <h3 className="mt-3 text-xl font-semibold text-zinc-950">
                   {event.seriesName}
                 </h3>
+                {event.recurrenceRule ? (
+                  <p className="mt-2 text-sm text-zinc-600">
+                    {describeRecurrenceRule(event.recurrenceRule)}
+                  </p>
+                ) : null}
                 {seriesEvents.length > 1 && (
                   <div className="mt-3 space-y-1">
                     {seriesEvents.slice(0, 5).map((se) => (

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import type { EventModel as PrismaEvent } from "@/generated/prisma/models";
 import { tokenizeQuery, scoreEvent } from "@/lib/search";
 import { getWeekendRange } from "@/lib/date-utils";
+import { generateSeriesDatesFromRule } from "@/lib/recurrence";
 import {
   categoryMeta,
   getCategoryMeta,
@@ -719,6 +720,8 @@ export async function createEvent(input: CreateEventInput) {
       longitude: input.longitude ?? 12.041,
       capacity: input.capacity ?? null,
       organizerId: input.organizerId ?? null,
+      seriesName: input.seriesName ?? null,
+      recurrenceRule: input.recurrenceRule ?? null,
     },
   });
 
@@ -765,6 +768,8 @@ export async function updateEvent(id: string, updates: Partial<CreateEventInput>
   if (updates.capacity !== undefined) data.capacity = updates.capacity;
   if (updates.latitude !== undefined) data.latitude = updates.latitude;
   if (updates.longitude !== undefined) data.longitude = updates.longitude;
+  if (updates.seriesName !== undefined) data.seriesName = updates.seriesName ? updates.seriesName.trim() : null;
+  if (updates.recurrenceRule !== undefined) data.recurrenceRule = updates.recurrenceRule ? updates.recurrenceRule.trim() : null;
 
   const event = await prisma.event.update({ where: { id }, data });
   return prismaEventToRecord(event);
@@ -827,7 +832,10 @@ export async function createEventSeries(
           category: input.category,
           organizer: (input.organizer || "Comunità PiazzaViva").trim(),
           organizerInfo: (input.organizerInfo || "Evento pubblicato tramite la community di PiazzaViva.").trim(),
-          price: input.price ?? null,
+          price:
+            input.price === undefined || input.price === null || Number(input.price) === 0
+              ? null
+              : Number(input.price),
           image: input.image?.trim() || `${input.title} a ${input.venue}`,
           imageUrl: input.imageUrl?.trim() || null,
           latitude: input.latitude ?? 44.222,
@@ -843,6 +851,155 @@ export async function createEventSeries(
   );
 
   return { seriesId, events: events.map(prismaEventToRecord) };
+}
+
+function buildSeriesEventData(
+  input: CreateEventInput & { seriesName: string; recurrenceRule: string; seriesId?: string },
+  instance: { startDate: Date; endDate: Date | null },
+) {
+  return {
+    title: input.title.trim(),
+    description: input.description.trim(),
+    startDate: instance.startDate,
+    endDate: instance.endDate,
+    venue: input.venue.trim(),
+    address: input.address.trim(),
+    city: (input.city || "Forlì").trim(),
+    category: input.category,
+    organizer: (input.organizer || "Comunità PiazzaViva").trim(),
+    organizerInfo: (input.organizerInfo || "Evento pubblicato tramite la community di PiazzaViva.").trim(),
+    price:
+      input.price === undefined || input.price === null || Number(input.price) === 0
+        ? null
+        : Number(input.price),
+    image: input.image?.trim() || `${input.title} a ${input.venue}`,
+    imageUrl: input.imageUrl?.trim() || null,
+    latitude: input.latitude ?? 44.222,
+    longitude: input.longitude ?? 12.041,
+    capacity: input.capacity ?? null,
+    organizerId: input.organizerId ?? null,
+    seriesId: input.seriesId ?? null,
+    seriesName: input.seriesName,
+    recurrenceRule: input.recurrenceRule,
+  };
+}
+
+function buildSeriesEventId(title: string, seriesId: string, index: number) {
+  const baseId = slugify(title).slice(0, 40) || "evento";
+  return `${baseId}-${seriesId}-${Date.now().toString(36)}-${index}`;
+}
+
+export async function syncEventSeriesFromAnchor(
+  anchorId: string,
+  input: CreateEventInput & {
+    seriesName: string;
+    recurrenceRule: string;
+    organizerId?: string;
+  },
+) {
+  const anchor = await prisma.event.findUnique({
+    where: { id: anchorId },
+  });
+
+  if (!anchor) {
+    throw new Error("Evento non trovato.");
+  }
+
+  const instances = generateSeriesDatesFromRule(
+    new Date(input.startDate),
+    input.endDate ? new Date(input.endDate) : null,
+    input.recurrenceRule,
+  );
+  const seriesId = anchor.seriesId || `series-${Date.now().toString(36)}`;
+
+  const futureSeriesEvents = anchor.seriesId
+    ? await prisma.event.findMany({
+        where: {
+          seriesId: anchor.seriesId,
+          startDate: { gte: anchor.startDate },
+        },
+        orderBy: { startDate: "asc" },
+        include: {
+          _count: {
+            select: {
+              tickets: true,
+              attendances: true,
+              comments: true,
+              photos: true,
+            },
+          },
+        },
+      })
+    : await prisma.event.findMany({
+        where: { id: anchorId },
+        include: {
+          _count: {
+            select: {
+              tickets: true,
+              attendances: true,
+              comments: true,
+              photos: true,
+            },
+          },
+        },
+      });
+
+  const baseInput = {
+    ...input,
+    seriesId,
+    organizerId: input.organizerId ?? anchor.organizerId ?? undefined,
+  };
+
+  const updatedEvents = [];
+
+  for (const [index, instance] of instances.entries()) {
+    const existing = futureSeriesEvents[index];
+    const data = buildSeriesEventData(baseInput, instance);
+
+    if (existing) {
+      const updated = await prisma.event.update({
+        where: { id: existing.id },
+        data,
+      });
+      updatedEvents.push(updated);
+    } else {
+      const created = await prisma.event.create({
+        data: {
+          id: buildSeriesEventId(input.title, seriesId, index),
+          ...data,
+        },
+      });
+      updatedEvents.push(created);
+    }
+  }
+
+  for (const staleEvent of futureSeriesEvents.slice(instances.length)) {
+    const hasActivity =
+      staleEvent._count.tickets > 0 ||
+      staleEvent._count.attendances > 0 ||
+      staleEvent._count.comments > 0 ||
+      staleEvent._count.photos > 0;
+
+    if (hasActivity) {
+      await prisma.event.update({
+        where: { id: staleEvent.id },
+        data: { status: "cancelled" },
+      });
+    } else {
+      await prisma.event.delete({ where: { id: staleEvent.id } });
+    }
+  }
+
+  const anchorResult = updatedEvents.find((event) => event.id === anchorId) || updatedEvents[0];
+  if (!anchorResult) {
+    throw new Error("Non siamo riusciti ad aggiornare la serie.");
+  }
+
+  return {
+    seriesId,
+    events: updatedEvents.map(prismaEventToRecord),
+    anchorEvent: prismaEventToRecord(anchorResult),
+  };
 }
 
 /**

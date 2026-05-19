@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
   parseRecurrenceRule,
+  parseFlexibleRecurrenceRule,
   buildRecurrenceRule,
   generateSeriesDates,
+  generateSeriesDatesFromRule,
   getRecurrenceLabel,
   getNextInstanceDate,
+  describeRecurrenceRule,
 } from "@/lib/recurrence";
 
 describe("recurrence", () => {
@@ -31,6 +34,20 @@ describe("recurrence", () => {
     it("defaults COUNT to 12", () => {
       const result = parseRecurrenceRule("FREQ=WEEKLY");
       expect(result?.count).toBe(12);
+    });
+  });
+
+  describe("parseFlexibleRecurrenceRule", () => {
+    it("parses supported custom rules", () => {
+      expect(parseFlexibleRecurrenceRule("FREQ=DAILY;INTERVAL=3;COUNT=5")).toEqual({
+        frequency: "daily",
+        interval: 3,
+        count: 5,
+      });
+    });
+
+    it("returns null for unsupported frequencies", () => {
+      expect(parseFlexibleRecurrenceRule("FREQ=YEARLY;COUNT=2")).toBeNull();
     });
   });
 
@@ -82,11 +99,28 @@ describe("recurrence", () => {
     });
   });
 
+  describe("generateSeriesDatesFromRule", () => {
+    it("supports custom weekly intervals", () => {
+      const start = new Date("2025-07-01T18:00:00Z");
+      const end = new Date("2025-07-01T21:00:00Z");
+      const dates = generateSeriesDatesFromRule(start, end, "FREQ=WEEKLY;INTERVAL=3;COUNT=3");
+
+      expect(dates).toHaveLength(3);
+      expect(dates[1].startDate.getTime() - dates[0].startDate.getTime()).toBe(21 * 24 * 60 * 60 * 1000);
+    });
+  });
+
   describe("getRecurrenceLabel", () => {
     it("returns Italian labels", () => {
       expect(getRecurrenceLabel("weekly")).toBe("Ogni settimana");
       expect(getRecurrenceLabel("biweekly")).toBe("Ogni due settimane");
       expect(getRecurrenceLabel("monthly")).toBe("Ogni mese");
+    });
+  });
+
+  describe("describeRecurrenceRule", () => {
+    it("creates a human readable label", () => {
+      expect(describeRecurrenceRule("FREQ=WEEKLY;INTERVAL=2;COUNT=8")).toBe("Ogni due settimane · 8 date");
     });
   });
 

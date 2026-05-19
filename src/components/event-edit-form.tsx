@@ -2,8 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import type { EventRecord } from "@/lib/types";
+
 import ImageUpload from "@/components/image-upload";
+import RecurrenceSettings, {
+  buildRecurrencePayload,
+  createRecurrenceState,
+  validateRecurrenceState,
+} from "@/components/recurrence-settings";
+import type { EventRecord } from "@/lib/types";
 
 type EventEditFormProps = {
   event: EventRecord;
@@ -25,15 +31,41 @@ export default function EventEditForm({ event }: EventEditFormProps) {
     imageUrl: event.imageUrl || "",
     capacity: event.capacity?.toString() || "",
   });
+  const [recurrence, setRecurrence] = useState(() =>
+    createRecurrenceState({
+      seriesName: event.seriesName,
+      recurrenceRule: event.recurrenceRule,
+    }),
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  function updateField<Key extends keyof typeof form>(key: Key, value: (typeof form)[Key]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateRecurrence<Key extends keyof ReturnType<typeof createRecurrenceState>>(
+    key: Key,
+    value: ReturnType<typeof createRecurrenceState>[Key],
+  ) {
+    setRecurrence((current) => ({ ...current, [key]: value }));
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    setSuccess(false);
+    setSuccessMessage(null);
+
+    const recurrencePayload = buildRecurrencePayload(recurrence);
+    const recurrenceError = validateRecurrenceState(recurrence);
+
+    if (recurrence.enabled && (!recurrencePayload || recurrenceError)) {
+      setLoading(false);
+      setError(recurrenceError || "Completa i dettagli della serie ricorrente.");
+      return;
+    }
 
     try {
       const res = await fetch(`/api/events/${event.id}/edit`, {
@@ -52,13 +84,21 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           image: form.image,
           imageUrl: form.imageUrl || undefined,
           capacity: form.capacity ? Number(form.capacity) : undefined,
+          ...recurrencePayload,
         }),
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as {
+        error?: string;
+        series?: { id: string; count: number } | null;
+      };
       if (!res.ok) throw new Error(data.error || "Errore nel salvataggio");
 
-      setSuccess(true);
+      setSuccessMessage(
+        data.series
+          ? `Serie aggiornata: ${data.series.count} date future allineate.`
+          : "Evento aggiornato con successo!",
+      );
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore imprevisto");
@@ -115,7 +155,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           <span>Titolo</span>
           <input
             value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            onChange={(e) => updateField("title", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           />
         </label>
@@ -123,7 +163,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           <span>Categoria</span>
           <select
             value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value as EventRecord["category"] })}
+            onChange={(e) => updateField("category", e.target.value as EventRecord["category"])}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           >
             {categoryOptions.map((opt) => (
@@ -137,7 +177,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
         <span>Descrizione</span>
         <textarea
           value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          onChange={(e) => updateField("description", e.target.value)}
           rows={5}
           className="w-full rounded-3xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
         />
@@ -149,7 +189,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           <input
             type="datetime-local"
             value={form.startDate}
-            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+            onChange={(e) => updateField("startDate", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           />
         </label>
@@ -158,7 +198,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           <input
             type="datetime-local"
             value={form.endDate}
-            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+            onChange={(e) => updateField("endDate", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           />
         </label>
@@ -169,7 +209,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
             min="0"
             step="0.01"
             value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })}
+            onChange={(e) => updateField("price", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
             placeholder="Gratis"
           />
@@ -180,7 +220,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
             type="number"
             min="1"
             value={form.capacity}
-            onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+            onChange={(e) => updateField("capacity", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
             placeholder="Nessun limite"
           />
@@ -192,7 +232,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           <span>Luogo</span>
           <input
             value={form.venue}
-            onChange={(e) => setForm({ ...form, venue: e.target.value })}
+            onChange={(e) => updateField("venue", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           />
         </label>
@@ -200,27 +240,40 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           <span>Indirizzo</span>
           <input
             value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
+            onChange={(e) => updateField("address", e.target.value)}
             className="w-full rounded-2xl border border-zinc-300 px-4 py-3 outline-none transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
           />
         </label>
       </div>
 
-      <ImageUpload
-        currentUrl={form.imageUrl || null}
-        onUpload={(url) => setForm({ ...form, imageUrl: url })}
+      <RecurrenceSettings
+        value={recurrence}
+        onChange={updateRecurrence}
+        startDate={form.startDate}
+        endDate={form.endDate}
+        toggleDisabled={Boolean(event.seriesId)}
+        helperText={
+          event.seriesId
+            ? "Le modifiche verranno applicate da questa data in avanti, mantenendo l'evento corrente come ancora della serie."
+            : "Puoi trasformare questo evento singolo in una serie ricorrente senza ricrearlo da zero."
+        }
       />
 
-      {error && (
+      <ImageUpload
+        currentUrl={form.imageUrl || null}
+        onUpload={(url) => updateField("imageUrl", url)}
+      />
+
+      {error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
-      )}
-      {success && (
+      ) : null}
+      {successMessage ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          ✓ Evento aggiornato con successo!
+          ✓ {successMessage}
         </div>
-      )}
+      ) : null}
 
       <div className="flex flex-col gap-3 border-t border-zinc-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-2">
@@ -246,7 +299,7 @@ export default function EventEditForm({ event }: EventEditFormProps) {
           disabled={loading}
           className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:bg-zinc-400"
         >
-          {loading ? "Salvataggio..." : "Salva modifiche"}
+          {loading ? "Salvataggio..." : recurrence.enabled ? "Aggiorna serie" : "Salva modifiche"}
         </button>
       </div>
     </form>

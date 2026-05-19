@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
-import { updateEvent, getEventById } from "@/lib/data";
+import { syncEventSeriesFromAnchor, updateEvent, getEventById } from "@/lib/data";
+import { isSupportedRecurrenceRule } from "@/lib/recurrence";
 import { validateEventInput } from "@/lib/validation";
 
 export async function PATCH(
@@ -29,15 +30,39 @@ export async function PATCH(
       return Response.json({ error: validation.error }, { status: 400 });
     }
 
-    const updated = await updateEvent(id, {
-      ...validation.data,
-      category: validation.data.category as "cultura" | "musica" | "cibo" | "sport" | "universita" | "famiglia" | "tradizione" | "social",
-      organizer: event.organizer,
-      organizerInfo: event.organizerInfo,
-      organizerId: event.organizerId || undefined,
-    });
+    const seriesName = typeof body.seriesName === "string" ? body.seriesName.trim() : "";
+    const recurrenceRule = typeof body.recurrenceRule === "string" ? body.recurrenceRule.trim() : "";
 
-    return Response.json({ event: updated });
+    const updated =
+      seriesName && recurrenceRule
+        ? (() => {
+            if (!isSupportedRecurrenceRule(recurrenceRule)) {
+              throw new Error("La regola di ricorrenza non è supportata.");
+            }
+
+            return syncEventSeriesFromAnchor(id, {
+              ...validation.data,
+              category: validation.data.category as "cultura" | "musica" | "cibo" | "sport" | "universita" | "famiglia" | "tradizione" | "social",
+              organizer: event.organizer,
+              organizerInfo: event.organizerInfo,
+              organizerId: event.organizerId || undefined,
+              seriesName,
+              recurrenceRule,
+            });
+          })()
+        : updateEvent(id, {
+            ...validation.data,
+            category: validation.data.category as "cultura" | "musica" | "cibo" | "sport" | "universita" | "famiglia" | "tradizione" | "social",
+            organizer: event.organizer,
+            organizerInfo: event.organizerInfo,
+            organizerId: event.organizerId || undefined,
+          });
+
+    const result = await updated;
+    return Response.json({
+      event: "anchorEvent" in result ? result.anchorEvent : result,
+      series: "anchorEvent" in result ? { id: result.seriesId, count: result.events.length } : null,
+    });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Errore nel salvataggio." },
