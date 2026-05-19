@@ -44,6 +44,8 @@ export type EventRecord = {
   seriesId?: string | null;
   seriesName?: string | null;
   recurrenceRule?: string | null;
+  rejectionCategory?: string | null;
+  rejectionReason?: string | null;
   stripePaymentId?: string | null;
   stripeSessionId?: string | null;
 };

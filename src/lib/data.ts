@@ -60,6 +60,8 @@ function prismaEventToRecord(event: PrismaEvent): EventRecord {
     seriesId: event.seriesId,
     seriesName: event.seriesName,
     recurrenceRule: event.recurrenceRule,
+    rejectionCategory: event.rejectionCategory,
+    rejectionReason: event.rejectionReason,
     stripePaymentId: event.stripePaymentId,
     stripeSessionId: event.stripeSessionId,
   };

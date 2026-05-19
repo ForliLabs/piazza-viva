@@ -6,6 +6,7 @@ import { getEventTicketStats } from "@/lib/tickets";
 import EventEditForm from "@/components/event-edit-form";
 import CopilotPanel from "@/components/copilot-panel";
 import OrganizerTicketOps from "@/components/organizer-ticket-ops";
+import RejectionReasonCard from "@/components/rejection-reason-card";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,15 @@ export default async function DashboardEventPage({ params }: EventEditPageProps)
           </Link>
         </div>
       </div>
+
+      {event.status === "rejected" ? (
+        <RejectionReasonCard
+          category={event.rejectionCategory}
+          reason={event.rejectionReason}
+          actionHref="/dashboard/events"
+          actionLabel="Torna alla lista eventi"
+        />
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">

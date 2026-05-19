@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import RejectionReasonCard from "@/components/rejection-reason-card";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -71,20 +72,31 @@ export default async function DashboardEventsPage() {
               className="rounded-[24px] border border-zinc-200 bg-white p-6 shadow-sm"
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex-1 space-y-1">
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-lg font-semibold text-zinc-950">{event.title}</h3>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
-                      {badgeLabel}
-                    </span>
+                <div className="flex-1 space-y-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-lg font-semibold text-zinc-950">{event.title}</h3>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
+                        {badgeLabel}
+                      </span>
+                    </div>
+                    <p className="text-sm text-zinc-600">
+                      {event.venue} · {new Date(event.startDate).toLocaleDateString("it-IT", {
+                        day: "2-digit",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </p>
                   </div>
-                  <p className="text-sm text-zinc-600">
-                    {event.venue} · {new Date(event.startDate).toLocaleDateString("it-IT", {
-                      day: "2-digit",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </p>
+                  {event.status === "rejected" ? (
+                    <RejectionReasonCard
+                      category={event.rejectionCategory}
+                      reason={event.rejectionReason}
+                      compact
+                      actionHref={`/dashboard/events/${event.id}`}
+                      actionLabel="Correggi l'evento"
+                    />
+                  ) : null}
                 </div>
 
                 <div className="flex items-center gap-6 text-sm">

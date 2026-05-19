@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { NoDashboardEventsState } from "@/components/empty-states";
+import RejectionReasonCard from "@/components/rejection-reason-card";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -111,32 +112,43 @@ export default async function DashboardPage() {
                   key={event.id}
                   className="flex flex-col gap-4 rounded-[24px] border border-zinc-200 bg-white px-6 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="font-semibold text-zinc-950">{event.title}</h3>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        event.status === "published"
-                          ? isPast ? "bg-zinc-100 text-zinc-500" : "bg-emerald-50 text-emerald-700"
-                          : event.status === "draft"
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-red-50 text-red-700"
-                      }`}>
-                        {event.status === "published"
-                          ? isPast ? "Passato" : "Pubblicato"
-                          : event.status === "draft"
-                            ? "Bozza"
-                            : event.status === "rejected"
-                              ? "Rifiutato"
-                              : "Cancellato"}
-                      </span>
+                  <div className="flex-1 space-y-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="font-semibold text-zinc-950">{event.title}</h3>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          event.status === "published"
+                            ? isPast ? "bg-zinc-100 text-zinc-500" : "bg-emerald-50 text-emerald-700"
+                            : event.status === "draft"
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-red-50 text-red-700"
+                        }`}>
+                          {event.status === "published"
+                            ? isPast ? "Passato" : "Pubblicato"
+                            : event.status === "draft"
+                              ? "Bozza"
+                              : event.status === "rejected"
+                                ? "Rifiutato"
+                                : "Cancellato"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-zinc-600">
+                        {event.venue} · {new Date(event.startDate).toLocaleDateString("it-IT", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm text-zinc-600">
-                      {event.venue} · {new Date(event.startDate).toLocaleDateString("it-IT", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </p>
+                    {event.status === "rejected" ? (
+                      <RejectionReasonCard
+                        category={event.rejectionCategory}
+                        reason={event.rejectionReason}
+                        compact
+                        actionHref={`/dashboard/events/${event.id}`}
+                        actionLabel="Apri correzioni"
+                      />
+                    ) : null}
                   </div>
                   <div className="flex gap-2">
                     <Link

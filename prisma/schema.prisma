@@ -81,6 +81,8 @@ model Event {
   seriesId      String?
   seriesName    String?
   recurrenceRule String? // iCal RRULE format (e.g. FREQ=WEEKLY;COUNT=12)
+  rejectionCategory String?
+  rejectionReason String?
   stripePaymentId String?
   stripeSessionId String?
   venueId       String?
