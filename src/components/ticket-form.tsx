@@ -149,7 +149,12 @@ export default function TicketForm({ eventId, eventTitle, price, isPastEvent = f
       const message =
         submissionError instanceof Error ? submissionError.message : "Errore durante la prenotazione.";
       setError(message);
-      toast.error(message);
+      if (message.toLowerCase().includes("al completo")) {
+        toast.warning("I posti disponibili sono terminati. Aggiorniamo la pagina per mostrarti le alternative.");
+        router.refresh();
+      } else {
+        toast.error(message);
+      }
       if (message.toLowerCase().includes("autorizzato")) {
         router.push("/auth/login");
       }
@@ -321,7 +326,7 @@ export default function TicketForm({ eventId, eventTitle, price, isPastEvent = f
       </div>
 
       {error ? (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>
       ) : null}
     </form>
   );

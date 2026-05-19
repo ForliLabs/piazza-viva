@@ -8,6 +8,7 @@ import EventDetailMap from "@/components/event-detail-map";
 import EventHeroImage from "@/components/event-hero-image";
 import StickyMobileEventBar from "@/components/sticky-mobile-event-bar";
 import TicketForm from "@/components/ticket-form";
+import WaitlistButton from "@/components/waitlist-button";
 import ShareButtons from "@/components/share-buttons";
 import LiveEventStatus from "@/components/live-event-status";
 import CommentThread from "@/components/comment-thread";
@@ -30,9 +31,17 @@ import {
   getSeriesEvents,
   getAttendanceCounts,
 } from "@/lib/data";
+import { getEventCapacityInfo } from "@/lib/waitlist";
 type EventDetailPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    payment?: string | string[];
+  }>;
 };
+
+function readSingleParam(value: string | string[] | undefined) {
+  return typeof value === "string" ? value : undefined;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -61,8 +70,8 @@ export async function generateMetadata({ params }: EventDetailPageProps): Promis
   };
 }
 
-export default async function EventDetailPage({ params }: EventDetailPageProps) {
-  const { id } = await params;
+export default async function EventDetailPage({ params, searchParams }: EventDetailPageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const event = await getEventById(id);
 
   if (!event) {
@@ -71,10 +80,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
   // Parallelise independent data fetches — event is required first since its
   // fields (category, seriesId, organizerId) drive the other queries.
-  const [relatedEvents, seriesEvents, user] = await Promise.all([
+  const [relatedEvents, seriesEvents, user, capacityInfo] = await Promise.all([
     getRelatedEvents(event.id, event.category, 3),
     event.seriesId ? getSeriesEvents(event.seriesId) : Promise.resolve([] as Awaited<ReturnType<typeof getSeriesEvents>>),
     getCurrentUser(),
+    getEventCapacityInfo(event.id),
   ]);
 
   // Second parallel round: attendance counts (needs relatedEvents) + follow state + saved state (needs user)
@@ -89,6 +99,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
   const category = getCategoryMeta(event.category);
   const isPastEvent = new Date(event.startDate) < new Date();
+  const isSoldOut = !isPastEvent && capacityInfo.capacity !== null && capacityInfo.available === 0;
+  const paymentState = readSingleParam(query.payment);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
@@ -181,6 +193,91 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           </div>
 
           <div className="mt-8 flex flex-col gap-6">
+            {paymentState === "success" ? (
+              <div
+                className="rounded-[28px] border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm leading-6 text-emerald-900"
+                role="status"
+              >
+                <p className="font-semibold">Pagamento completato.</p>
+                <p className="mt-1">
+                  La prenotazione è stata registrata. {user
+                    ? "Ritrovi il biglietto nella sezione dedicata del tuo profilo."
+                    : "Se hai completato l'acquisto da ospite, conserva il codice mostrato nella tua sessione attuale."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {user ? (
+                    <Link
+                      href="/profile#tickets"
+                      className="rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                    >
+                      Apri i tuoi biglietti
+                    </Link>
+                  ) : null}
+                  <a
+                    href="#ticket-booking"
+                    className="rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                  >
+                    Vai al riepilogo ticket
+                  </a>
+                </div>
+              </div>
+            ) : null}
+            {paymentState === "cancelled" ? (
+              <div
+                className="rounded-[28px] border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900"
+                role="status"
+              >
+                <p className="font-semibold">Checkout interrotto.</p>
+                <p className="mt-1">
+                  Nessun pagamento è stato confermato. Puoi rivedere i dettagli qui sotto e riprovare quando vuoi.
+                </p>
+                <a
+                  href="#ticket-booking"
+                  className="mt-3 inline-flex rounded-full border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
+                >
+                  Torna alla biglietteria
+                </a>
+              </div>
+            ) : null}
+            {!isPastEvent && capacityInfo.capacity !== null ? (
+              <div
+                className={`rounded-[28px] border px-5 py-5 ${
+                  isSoldOut
+                    ? "border-amber-200 bg-amber-50"
+                    : "border-zinc-200 bg-zinc-50"
+                }`}
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-sm font-semibold uppercase tracking-[0.24em] text-rose-700">
+                      Disponibilità
+                    </p>
+                    <h2 className="mt-2 text-2xl font-semibold text-zinc-950">
+                      {isSoldOut ? "Posti terminati" : `${capacityInfo.available} posti ancora disponibili`}
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-zinc-600">
+                      {isSoldOut
+                        ? "La biglietteria è stata chiusa prima del form per evitare tentativi destinati a fallire."
+                        : "La disponibilità si aggiorna in tempo reale in base ai ticket già emessi e ai check-in."}
+                    </p>
+                  </div>
+                  <div className="rounded-[24px] bg-white px-4 py-4 text-sm text-zinc-700 shadow-sm ring-1 ring-zinc-200/70">
+                    <p className="font-medium text-zinc-500">Occupazione</p>
+                    <p className="mt-1 text-2xl font-semibold text-zinc-950">
+                      {capacityInfo.sold}/{capacityInfo.capacity}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/80">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      isSoldOut ? "bg-amber-500" : "bg-rose-600"
+                    }`}
+                    style={{ width: `${capacityInfo.percentage}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
             <LiveEventStatus eventId={event.id} />
             {/* id="event-actions" is the anchor target for the mobile quick-CTA buttons above */}
             <div id="event-actions">
@@ -255,7 +352,26 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                 )}
               </div>
             )}
-            <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} isPastEvent={isPastEvent} />
+            <div id="ticket-booking">
+              {isSoldOut ? (
+                <div className="space-y-4 rounded-[28px] border border-amber-200 bg-amber-50 p-8">
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold uppercase tracking-[0.24em] text-amber-800">
+                      Biglietteria chiusa
+                    </p>
+                    <h3 className="text-xl font-semibold text-zinc-950">
+                      I posti disponibili sono terminati
+                    </h3>
+                    <p className="text-sm leading-6 text-amber-900/90">
+                      Non mostriamo più il form di prenotazione finché non si libera un posto. Puoi però entrare in lista d&apos;attesa per essere avvisato appena la disponibilità cambia.
+                    </p>
+                  </div>
+                  <WaitlistButton eventId={event.id} isSoldOut={isSoldOut} />
+                </div>
+              ) : (
+                <TicketForm eventId={event.id} eventTitle={event.title} price={event.price} isPastEvent={isPastEvent} />
+              )}
+            </div>
             <WhosGoing eventId={event.id} />
             <CommentThread eventId={event.id} />
             <div className="rounded-[28px] border border-zinc-200 bg-zinc-50 p-6">
