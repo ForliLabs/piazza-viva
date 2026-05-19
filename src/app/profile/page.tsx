@@ -2,9 +2,11 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getProfileCompletionPercentage } from "@/lib/onboarding";
+import { getUserTickets } from "@/lib/tickets";
 import { EmptyState } from "@/components/empty-states";
 import ProfileForm from "@/components/profile-form";
 import ProfileProgress from "@/components/profile-progress";
+import ProfileTicketCenter from "@/components/profile-ticket-center";
 
 type ProfilePageProps = {
   searchParams: Promise<{ welcome?: string | string[] }>;
@@ -18,12 +20,15 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
     redirect("/auth/login");
   }
 
-  const attendances = await prisma.eventAttendance.findMany({
-    where: { userId: user.id },
-    include: { event: true },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
+  const [attendances, tickets] = await Promise.all([
+    prisma.eventAttendance.findMany({
+      where: { userId: user.id },
+      include: { event: true },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    getUserTickets(user.id),
+  ]);
 
   const missing = [
     !user.name ? "Aggiungi il tuo nome" : null,
@@ -32,6 +37,23 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   ].filter(Boolean) as string[];
   const completion = getProfileCompletionPercentage(user);
   const welcome = typeof query.welcome === "string" ? query.welcome === "1" : false;
+  const serializedTickets = tickets.map((ticket) => ({
+    id: ticket.id,
+    qrCode: ticket.qrCode,
+    status: ticket.status,
+    checkedIn: ticket.checkedIn,
+    checkedAt: ticket.checkedAt?.toISOString() || null,
+    createdAt: ticket.createdAt.toISOString(),
+    price: ticket.price,
+    type: ticket.type,
+    event: {
+      id: ticket.event.id,
+      title: ticket.event.title,
+      venue: ticket.event.venue,
+      startDate: ticket.event.startDate.toISOString(),
+      status: ticket.event.status,
+    },
+  }));
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
@@ -64,6 +86,8 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         initialBio={user.bio || ""}
         initialInterests={user.interests || ""}
       />
+
+      <ProfileTicketCenter initialTickets={serializedTickets} />
 
       <section className="space-y-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

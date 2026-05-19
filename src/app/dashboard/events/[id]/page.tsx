@@ -5,6 +5,7 @@ import { getEventById } from "@/lib/data";
 import { getEventTicketStats } from "@/lib/tickets";
 import EventEditForm from "@/components/event-edit-form";
 import CopilotPanel from "@/components/copilot-panel";
+import OrganizerTicketOps from "@/components/organizer-ticket-ops";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,7 @@ export default async function DashboardEventPage({ params }: EventEditPageProps)
         </div>
       </div>
 
+      <OrganizerTicketOps eventId={id} />
       <CopilotPanel eventId={id} />
       <EventEditForm event={event} />
     </div>
