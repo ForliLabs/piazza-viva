@@ -17,6 +17,10 @@ type AttendancePayload = {
   error?: string;
 };
 
+function countLabel(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export default function EventActions({ eventId, isPastEvent = false }: { eventId?: string; isPastEvent?: boolean }) {
   const router = useRouter();
   const toast = useToast();
@@ -165,12 +169,13 @@ export default function EventActions({ eventId, isPastEvent = false }: { eventId
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-3 sm:flex-row" role="group" aria-label="Stato di partecipazione">
         <button
           type="button"
           onClick={() => void saveAttendance("going")}
           disabled={!!savingState}
           aria-pressed={going}
+          aria-label={`${going ? "Partecipazione confermata" : "Segna che parteciperai"}${counts.going > 0 ? `. ${countLabel(counts.going, "persona partecipa", "persone partecipano")}` : ""}`}
           className={`rounded-full px-5 py-3 text-sm font-semibold transition ${
             going
               ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
@@ -185,6 +190,7 @@ export default function EventActions({ eventId, isPastEvent = false }: { eventId
           onClick={() => void saveAttendance("interested", { visible: false, groupSize: 1 })}
           disabled={!!savingState}
           aria-pressed={interested}
+          aria-label={`${interested ? "Evento salvato tra quelli che ti interessano" : "Segna che ti interessa"}${counts.interested > 0 ? `. ${countLabel(counts.interested, "persona interessata", "persone interessate")}` : ""}`}
           className={`rounded-full border px-5 py-3 text-sm font-semibold transition ${
             interested
               ? "border-rose-300 bg-rose-50 text-rose-700"
@@ -201,7 +207,7 @@ export default function EventActions({ eventId, isPastEvent = false }: { eventId
       </div>
 
       {loadError ? (
-        <div className="rounded-[24px] border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-700">
+        <div className="rounded-[24px] border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-700" role="alert">
           <p>{loadError}</p>
           <button type="button" onClick={() => {
             setInitialLoading(true);

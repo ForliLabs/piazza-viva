@@ -61,6 +61,10 @@ function readSingleParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined;
 }
 
+function formatCountLabel(count: number) {
+  return `${count} ${count === 1 ? "evento" : "eventi"}`;
+}
+
 function buildHref(category: string, date: string, view?: string, sort?: string, q?: string, day?: string) {
   const params = new URLSearchParams();
 
@@ -181,8 +185,8 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
 
       <section className="rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm">
         <div className="space-y-6">
-          <div>
-            <p className="text-sm font-medium text-zinc-500">Categorie</p>
+          <div role="group" aria-labelledby="events-category-label">
+            <p id="events-category-label" className="text-sm font-medium text-zinc-500">Categorie</p>
             {/*
               On mobile: single-row horizontal scroll (filter-scroll hides the
               scrollbar track). On lg+: wrapping pill grid (the default layout).
@@ -197,11 +201,12 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                   return (
                     <span
                       key={tab.value}
-                      className="shrink-0 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-300 cursor-default select-none"
-                      aria-hidden="true"
+                      className="shrink-0 cursor-default select-none rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-300"
+                      aria-disabled="true"
+                      aria-label={`${tab.label}: nessun evento disponibile`}
                     >
                       {tab.label}
-                      <span className="ml-1.5 text-xs">
+                      <span className="ml-1.5 text-xs" aria-hidden="true">
                         {count}
                       </span>
                     </span>
@@ -213,6 +218,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     key={tab.value}
                     href={buildHref(tab.value, selectedDate, viewMode, selectedSort, searchQuery, exactDayStr)}
                     aria-current={active ? "page" : undefined}
+                    aria-label={`${tab.label}. ${formatCountLabel(count)}${active ? ", filtro attivo" : ""}`}
                     className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
                       active
                         ? "bg-zinc-950 text-white"
@@ -220,7 +226,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     }`}
                   >
                     {tab.label}
-                    <span className={`ml-1.5 text-xs ${active ? "text-white/70" : "text-zinc-400"}`}>
+                    <span className={`ml-1.5 text-xs ${active ? "text-white/70" : "text-zinc-400"}`} aria-hidden="true">
                       {count}
                     </span>
                   </Link>
@@ -229,13 +235,14 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             </div>
           </div>
 
-          <div>
-            <p className="text-sm font-medium text-zinc-500">Quando</p>
+          <div role="group" aria-labelledby="events-date-label">
+            <p id="events-date-label" className="text-sm font-medium text-zinc-500">Quando</p>
             {/* Same horizontal-scroll treatment as the category row above */}
             <div className="filter-scroll mt-3 flex gap-3 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-x-visible lg:pb-0">
               <Link
                 href={buildHref(selectedCategory, "tutti", viewMode, selectedSort, searchQuery, exactDayStr)}
                 aria-current={selectedDate === "tutti" ? "page" : undefined}
+                aria-label={`Tutte le date. ${formatCountLabel(dateCounts.tutti)}${selectedDate === "tutti" ? ", filtro attivo" : ""}`}
                 className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
                   selectedDate === "tutti"
                     ? "bg-zinc-950 text-white"
@@ -243,7 +250,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                 }`}
               >
                 Tutte le date
-                <span className={`ml-1.5 text-xs ${selectedDate === "tutti" ? "text-white/70" : "text-zinc-400"}`}>
+                <span className={`ml-1.5 text-xs ${selectedDate === "tutti" ? "text-white/70" : "text-zinc-400"}`} aria-hidden="true">
                   {dateCounts.tutti}
                 </span>
               </Link>
@@ -256,11 +263,12 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                   return (
                     <span
                       key={tab.value}
-                      className="shrink-0 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-300 cursor-default select-none"
-                      aria-hidden="true"
+                      className="shrink-0 cursor-default select-none rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-300"
+                      aria-disabled="true"
+                      aria-label={`${tab.label}: nessun evento disponibile`}
                     >
                       {tab.label}
-                      <span className="ml-1.5 text-xs">
+                      <span className="ml-1.5 text-xs" aria-hidden="true">
                         {count}
                       </span>
                     </span>
@@ -272,6 +280,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     key={tab.value}
                     href={buildHref(selectedCategory, tab.value, viewMode, selectedSort, searchQuery)}
                     aria-current={active ? "page" : undefined}
+                    aria-label={`${tab.label}. ${formatCountLabel(count)}${active ? ", filtro attivo" : ""}`}
                     className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
                       active
                         ? "bg-zinc-950 text-white"
@@ -279,7 +288,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     }`}
                   >
                     {tab.label}
-                    <span className={`ml-1.5 text-xs ${active ? "text-white/70" : "text-zinc-400"}`}>
+                    <span className={`ml-1.5 text-xs ${active ? "text-white/70" : "text-zinc-400"}`} aria-hidden="true">
                       {count}
                     </span>
                   </Link>
@@ -297,6 +306,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           {exactDay ? (
             <Link
               href={buildHref(selectedCategory, selectedDate, viewMode, selectedSort, searchQuery)}
+              aria-label={`Rimuovi filtro giorno ${exactDay.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400"
             >
               {exactDay.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}
@@ -306,6 +316,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           {selectedCategory !== "tutti" ? (
             <Link
               href={buildHref("tutti", selectedDate, viewMode, selectedSort, searchQuery, exactDayStr)}
+              aria-label={`Rimuovi filtro categoria ${categoryTabs.find((t) => t.value === selectedCategory)?.label ?? selectedCategory}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-300 hover:text-rose-700"
             >
               {categoryTabs.find((t) => t.value === selectedCategory)?.label ?? selectedCategory}
@@ -315,6 +326,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           {selectedDate !== "tutti" ? (
             <Link
               href={buildHref(selectedCategory, "tutti", viewMode, selectedSort, searchQuery)}
+              aria-label={`Rimuovi filtro periodo ${dateTabs.find((t) => t.value === selectedDate)?.label ?? selectedDate}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-300 hover:text-rose-700"
             >
               {dateTabs.find((t) => t.value === selectedDate)?.label ?? selectedDate}
@@ -324,6 +336,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           {searchQuery ? (
             <Link
               href={buildHref(selectedCategory, selectedDate, viewMode, selectedSort, "", exactDayStr)}
+              aria-label={`Rimuovi ricerca ${searchQuery}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-300 hover:text-rose-700"
             >
               &ldquo;{searchQuery}&rdquo;
@@ -332,6 +345,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           ) : null}
           <Link
             href="/events"
+            aria-label="Rimuovi tutti i filtri e torna alla lista completa"
             className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-600 transition hover:bg-zinc-200"
           >
             Rimuovi tutti i filtri
@@ -353,7 +367,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           */}
           <div className="filter-scroll flex overflow-x-auto pb-1 sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2 sm:overflow-x-visible sm:pb-0">
             {/* Sort controls */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Ordina eventi">
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">Ordina</span>
               {sortTabs.map((tab) => {
                 const active = selectedSort === tab.value;
@@ -362,6 +376,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
                     key={tab.value}
                     href={buildHref(selectedCategory, selectedDate, viewMode, tab.value, searchQuery, exactDayStr)}
                     aria-current={active ? "page" : undefined}
+                    aria-label={`Ordina per ${tab.label.toLowerCase()}${active ? ", attivo" : ""}`}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                       active
                         ? "bg-zinc-950 text-white"
@@ -376,11 +391,11 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             {/* Visual separator */}
             <span className="mx-3 hidden h-5 w-px bg-zinc-200 sm:mx-0 sm:block" aria-hidden />
             {/* View toggle */}
-            <div className="ml-3 flex shrink-0 items-center gap-2 sm:ml-0">
+            <div className="ml-3 flex shrink-0 items-center gap-2 sm:ml-0" role="group" aria-label="Cambia vista degli eventi">
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">Vista</span>
               <Link
                 href={buildHref(selectedCategory, selectedDate, "list", selectedSort, searchQuery, exactDayStr)}
-                aria-label="Vista lista"
+                aria-label={viewMode === "list" ? "Vista lista attiva" : "Passa alla vista lista"}
                 aria-current={viewMode === "list" ? "page" : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   viewMode === "list"
@@ -392,7 +407,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
               </Link>
               <Link
                 href={buildHref(selectedCategory, selectedDate, "map", selectedSort, searchQuery, exactDayStr)}
-                aria-label="Vista mappa"
+                aria-label={viewMode === "map" ? "Vista mappa attiva" : "Passa alla vista mappa"}
                 aria-current={viewMode === "map" ? "page" : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   viewMode === "map"
