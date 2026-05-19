@@ -6,9 +6,10 @@ import { useState, useCallback, useEffect, useRef } from "react";
 type ImageUploadProps = {
   onUpload: (url: string) => void;
   currentUrl?: string | null;
+  label?: string;
 };
 
-export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) {
+export default function ImageUpload({ onUpload, currentUrl, label }: ImageUploadProps) {
   const [preview, setPreview] = useState<string | null>(currentUrl || null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +24,16 @@ export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) 
   }, []);
 
   useEffect(() => () => revokePreviewObjectUrl(), [revokePreviewObjectUrl]);
+
+  useEffect(() => {
+    if (!currentUrl) {
+      revokePreviewObjectUrl();
+      setPreview(null);
+      return;
+    }
+
+    setPreview(currentUrl);
+  }, [currentUrl, revokePreviewObjectUrl]);
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -86,7 +97,7 @@ export default function ImageUpload({ onUpload, currentUrl }: ImageUploadProps) 
   return (
     <div className="space-y-2">
       <label className="text-sm font-medium text-zinc-700">
-        Immagine evento (opzionale)
+        {label || "Immagine evento (opzionale)"}
       </label>
       <div
         className={`relative rounded-2xl border-2 border-dashed p-6 text-center transition ${

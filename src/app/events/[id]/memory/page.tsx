@@ -1,6 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import MemoryPhotoContributions from "@/components/memory-photo-contributions";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { getEventById } from "@/lib/data";
 import { getEventMemory } from "@/lib/memory";
 
@@ -24,9 +28,19 @@ export default async function EventMemoryPage({ params }: EventMemoryPageProps) 
   const event = await getEventById(id);
   if (!event) notFound();
 
-  const memory = await getEventMemory(id);
+  const [memory, currentUser, photos] = await Promise.all([
+    getEventMemory(id),
+    getCurrentUser(),
+    prisma.eventPhoto.findMany({
+      where: { eventId: id },
+      include: { user: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 24,
+    }),
+  ]);
   const highlights = parseJson<Array<{ imageUrl: string; caption: string; contributor: string }>>(memory.photoHighlights, []);
   const keyMoments = parseJson<string[]>(memory.keyMoments, []);
+  const isPastEvent = new Date(event.startDate) < new Date();
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-10 lg:px-8 lg:py-14">
@@ -56,13 +70,38 @@ export default async function EventMemoryPage({ params }: EventMemoryPageProps) 
         <h2 className="text-2xl font-semibold text-zinc-950">Highlights fotografici</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {highlights.length === 0 ? <p className="text-sm text-zinc-600">Nessuna foto ancora disponibile.</p> : highlights.map((highlight) => (
-            <div key={`${highlight.imageUrl}-${highlight.caption}`} className="rounded-3xl bg-zinc-50 p-5">
-              <p className="text-sm font-semibold text-zinc-950">{highlight.caption}</p>
-              <p className="mt-2 text-xs text-zinc-500">Contributo di {highlight.contributor}</p>
-            </div>
+            <article key={`${highlight.imageUrl}-${highlight.caption}`} className="overflow-hidden rounded-3xl bg-zinc-50">
+              <div className="relative aspect-[4/3] bg-zinc-100">
+                <Image
+                  src={highlight.imageUrl}
+                  alt={highlight.caption}
+                  fill
+                  unoptimized
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover"
+                />
+              </div>
+              <div className="p-5">
+                <p className="text-sm font-semibold text-zinc-950">{highlight.caption}</p>
+                <p className="mt-2 text-xs text-zinc-500">Contributo di {highlight.contributor}</p>
+              </div>
+            </article>
           ))}
         </div>
       </section>
+
+      <MemoryPhotoContributions
+        eventId={event.id}
+        initialPhotos={photos.map((photo) => ({
+          id: photo.id,
+          imageUrl: photo.imageUrl,
+          caption: photo.caption,
+          createdAt: photo.createdAt.toISOString(),
+          user: photo.user,
+        }))}
+        canUpload={Boolean(currentUser)}
+        isPastEvent={isPastEvent}
+      />
     </div>
   );
 }

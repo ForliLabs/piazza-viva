@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { generateEventMemory } from "@/lib/memory";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,23 @@ export async function POST(
     return Response.json({ error: "Evento non trovato." }, { status: 404 });
   }
 
+  const hasStarted = new Date(event.startDate) < new Date();
+  if (!hasStarted) {
+    return Response.json(
+      { error: "Potrai condividere foto solo dopo l'inizio dell'evento." },
+      { status: 400 },
+    );
+  }
+
   try {
     const body = (await request.json()) as { imageUrl: string; caption?: string };
+    const caption = body.caption?.trim();
 
     if (!body.imageUrl) {
       return Response.json({ error: "URL immagine richiesto." }, { status: 400 });
+    }
+    if (caption && caption.length > 180) {
+      return Response.json({ error: "La didascalia non può superare 180 caratteri." }, { status: 400 });
     }
 
     const photo = await prisma.eventPhoto.create({
@@ -52,10 +65,12 @@ export async function POST(
         eventId: id,
         userId: user.id,
         imageUrl: body.imageUrl,
-        caption: body.caption || null,
+        caption: caption || null,
       },
       include: { user: { select: { id: true, name: true } } },
     });
+
+    await generateEventMemory(id);
 
     return Response.json({ photo }, { status: 201 });
   } catch (error) {
