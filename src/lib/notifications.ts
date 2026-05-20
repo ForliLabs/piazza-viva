@@ -12,6 +12,66 @@ export type NotificationType =
   | "near_full"
   | "organizer_update";
 
+export const NOTIFICATION_CHANNELS: Array<{
+  value: NotificationChannel;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "in_app",
+    label: "In app",
+    description: "Messaggi nel campanello notifiche e nella tua esperienza PiazzaViva.",
+  },
+  {
+    value: "email",
+    label: "Email",
+    description: "Riepiloghi e conferme da consultare anche fuori dalla piattaforma.",
+  },
+  {
+    value: "push",
+    label: "Push",
+    description: "Avvisi rapidi sul browser quando il dispositivo è pronto a riceverli.",
+  },
+];
+
+export const NOTIFICATION_CATEGORIES: Array<{
+  value: NotificationCategory;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "events",
+    label: "Eventi e aggiornamenti",
+    description: "Nuove proposte, cambi programma e appuntamenti quasi sold out.",
+  },
+  {
+    value: "tickets",
+    label: "Biglietti",
+    description: "Conferme d'acquisto, check-in e variazioni importanti sul tuo accesso.",
+  },
+  {
+    value: "social",
+    label: "Commenti e community",
+    description: "Risposte, interazioni e segnali sociali legati agli eventi che segui.",
+  },
+  {
+    value: "digest",
+    label: "Digest settimanale",
+    description: "Un riepilogo più tranquillo con il meglio che sta arrivando in città.",
+  },
+  {
+    value: "reminders",
+    label: "Promemoria",
+    description: "Promemoria di partecipazione e notifiche utili poco prima dell'evento.",
+  },
+];
+
+export const NOTIFICATION_FREQUENCIES = [
+  { value: "instant", label: "Subito" },
+  { value: "daily", label: "Giornaliera" },
+  { value: "weekly", label: "Settimanale" },
+] as const;
+
 const typeToCategory: Record<NotificationType, NotificationCategory> = {
   event_reminder: "reminders",
   ticket_confirmed: "tickets",
@@ -24,7 +84,7 @@ const typeToCategory: Record<NotificationType, NotificationCategory> = {
 };
 
 // Default preferences for new users
-const DEFAULT_PREFERENCES: Array<{ channel: NotificationChannel; category: NotificationCategory; enabled: boolean; frequency: string }> = [
+export const DEFAULT_NOTIFICATION_PREFERENCES: Array<{ channel: NotificationChannel; category: NotificationCategory; enabled: boolean; frequency: string }> = [
   { channel: "email", category: "tickets", enabled: true, frequency: "instant" },
   { channel: "email", category: "digest", enabled: true, frequency: "weekly" },
   { channel: "email", category: "reminders", enabled: true, frequency: "instant" },
@@ -40,13 +100,29 @@ export async function ensureDefaultPreferences(userId: string) {
   const existing = await prisma.notificationPreference.count({ where: { userId } });
   if (existing > 0) return;
 
-  for (const pref of DEFAULT_PREFERENCES) {
+  for (const pref of DEFAULT_NOTIFICATION_PREFERENCES) {
     await prisma.notificationPreference.upsert({
       where: { userId_channel_category: { userId, channel: pref.channel, category: pref.category } },
       update: {},
       create: { ...pref, userId },
     });
   }
+}
+
+export function getDefaultNotificationPreference(
+  channel: NotificationChannel,
+  category: NotificationCategory,
+) {
+  return (
+    DEFAULT_NOTIFICATION_PREFERENCES.find(
+      (preference) => preference.channel === channel && preference.category === category,
+    ) || {
+      channel,
+      category,
+      enabled: false,
+      frequency: category === "digest" ? "weekly" : "instant",
+    }
+  );
 }
 
 export async function getUserPreferences(userId: string) {

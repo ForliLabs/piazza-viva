@@ -101,6 +101,12 @@ export default function NotificationBell() {
               </div>
             )}
           </div>
+          <a
+            href="/profile#notifications"
+            className="block border-t border-zinc-100 px-4 py-3 text-center text-xs font-semibold text-rose-700 hover:bg-zinc-50"
+          >
+            Gestisci preferenze notifiche
+          </a>
         </div>
       )}
     </div>

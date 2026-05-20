@@ -2,8 +2,14 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getProfileCompletionPercentage } from "@/lib/onboarding";
+import { getUserPreferences } from "@/lib/notifications";
 import { getUserTickets } from "@/lib/tickets";
+import type {
+  NotificationPreferenceCategory,
+  NotificationPreferenceChannel,
+} from "@/notification-preferences";
 import { EmptyState } from "@/components/empty-states";
+import NotificationPreferencesPanel from "@/components/notification-preferences-panel";
 import ProfileForm from "@/components/profile-form";
 import ProfileProgress from "@/components/profile-progress";
 import ProfileTicketCenter from "@/components/profile-ticket-center";
@@ -20,7 +26,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
     redirect("/auth/login");
   }
 
-  const [attendances, tickets] = await Promise.all([
+  const [attendances, tickets, preferences, pushSubscriptions] = await Promise.all([
     prisma.eventAttendance.findMany({
       where: { userId: user.id },
       include: { event: true },
@@ -28,6 +34,8 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
       take: 10,
     }),
     getUserTickets(user.id),
+    getUserPreferences(user.id),
+    prisma.pushSubscription.count({ where: { userId: user.id } }),
   ]);
 
   const missing = [
@@ -85,6 +93,17 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         initialName={user.name || ""}
         initialBio={user.bio || ""}
         initialInterests={user.interests || ""}
+      />
+
+      <NotificationPreferencesPanel
+        initialPreferences={preferences.map((preference) => ({
+          id: preference.id,
+          channel: preference.channel as NotificationPreferenceChannel,
+          category: preference.category as NotificationPreferenceCategory,
+          enabled: preference.enabled,
+          frequency: preference.frequency,
+        }))}
+        initialPushSubscribed={pushSubscriptions > 0}
       />
 
       <ProfileTicketCenter initialTickets={serializedTickets} />
