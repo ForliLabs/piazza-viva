@@ -4,12 +4,14 @@ import { prisma } from "@/lib/db";
 import { getProfileCompletionPercentage } from "@/lib/onboarding";
 import { getUserPreferences } from "@/lib/notifications";
 import { getUserTickets } from "@/lib/tickets";
+import { getUserVerifications } from "@/lib/verification";
 import type {
   NotificationPreferenceCategory,
   NotificationPreferenceChannel,
 } from "@/notification-preferences";
 import { EmptyState } from "@/components/empty-states";
 import NotificationPreferencesPanel from "@/components/notification-preferences-panel";
+import OrganizerVerificationPanel from "@/components/organizer-verification-panel";
 import ProfileForm from "@/components/profile-form";
 import ProfileProgress from "@/components/profile-progress";
 import ProfileTicketCenter from "@/components/profile-ticket-center";
@@ -26,7 +28,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
     redirect("/auth/login");
   }
 
-  const [attendances, tickets, preferences, pushSubscriptions] = await Promise.all([
+  const [attendances, tickets, preferences, pushSubscriptions, verifications] = await Promise.all([
     prisma.eventAttendance.findMany({
       where: { userId: user.id },
       include: { event: true },
@@ -36,6 +38,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
     getUserTickets(user.id),
     getUserPreferences(user.id),
     prisma.pushSubscription.count({ where: { userId: user.id } }),
+    getUserVerifications(user.id),
   ]);
 
   const missing = [
@@ -93,6 +96,21 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         initialName={user.name || ""}
         initialBio={user.bio || ""}
         initialInterests={user.interests || ""}
+      />
+
+      <OrganizerVerificationPanel
+        role={user.role}
+        verificationTier={user.verificationTier}
+        initialVerifications={verifications.map((verification) => ({
+          id: verification.id,
+          documentType: verification.documentType,
+          documentUrl: verification.documentUrl,
+          status: verification.status,
+          reviewNotes: verification.reviewNotes,
+          reviewedAt: verification.reviewedAt?.toISOString() || null,
+          createdAt: verification.createdAt.toISOString(),
+          tier: verification.tier,
+        }))}
       />
 
       <NotificationPreferencesPanel

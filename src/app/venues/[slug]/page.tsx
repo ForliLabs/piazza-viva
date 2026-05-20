@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import FollowButton from "@/components/follow-button";
+import VenueClaimPanel from "@/components/venue-claim-panel";
 import { getCurrentUser } from "@/lib/auth";
 import { isFollowing } from "@/lib/social";
 import { computeVenueVibes, getVenueBySlug, getVenueEventHistory } from "@/lib/venues";
@@ -141,6 +142,21 @@ export default async function VenuePage({ params }: VenuePageProps) {
           </div>
         </div>
       </section>
+
+      <VenueClaimPanel
+        venueId={venue.id}
+        venueName={venue.name}
+        claimStatus={venue.claimStatus}
+        claimedById={venue.claimedById}
+        claimedByName={venue.claimedBy?.name || null}
+        currentUserId={user?.id}
+        currentUserRole={user?.role || null}
+        initialDescription={venue.description}
+        initialCapacity={venue.capacity}
+        initialAccessibility={venue.accessibility}
+        initialPhotos={venue.photos}
+        initialAvailability={venue.availability}
+      />
 
       {history.upcoming.length > 0 && (
         <section className="space-y-6">

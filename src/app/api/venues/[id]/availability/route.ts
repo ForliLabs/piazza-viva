@@ -16,7 +16,7 @@ export async function POST(request: Request, context: RouteContext) {
   if (!body.availability) return Response.json({ error: "Disponibilità mancante" }, { status: 400 });
 
   try {
-    const venue = await updateVenueAvailability(id, user.id, body.availability);
+    const venue = await updateVenueAvailability(id, user.id, body.availability, user.role === "admin");
     return Response.json({ venue });
   } catch (error) {
     return Response.json(

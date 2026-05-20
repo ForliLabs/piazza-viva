@@ -45,6 +45,21 @@ export default async function VenuesPage({ searchParams }: VenuesPageProps) {
                 <p className="text-xs font-semibold uppercase tracking-[0.24em] text-zinc-500">Score {venue.score}/100</p>
                 <h2 className="mt-2 text-2xl font-semibold text-zinc-950">{venue.name}</h2>
                 <p className="mt-2 text-sm text-zinc-600">{venue.address} · {venue.city}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    venue.claimStatus === "approved"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : venue.claimStatus === "pending"
+                        ? "bg-amber-50 text-amber-700"
+                        : "bg-zinc-100 text-zinc-600"
+                  }`}>
+                    {venue.claimStatus === "approved"
+                      ? "Venue gestito"
+                      : venue.claimStatus === "pending"
+                        ? "Claim in revisione"
+                        : "Claim disponibile"}
+                  </span>
+                </div>
               </div>
               {venue.capacity && <span className="rounded-full bg-zinc-100 px-3 py-1 text-sm font-semibold text-zinc-700">{venue.capacity} pax</span>}
             </div>

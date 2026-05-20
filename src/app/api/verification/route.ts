@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       notes?: string;
       documentType?: DocumentType;
       documentUrl?: string;
+      tier?: "verified" | "municipal_partner" | "featured_partner";
     };
 
     // Admin review action
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
     const verification = await submitVerification(user.id, {
       documentType: body.documentType,
       documentUrl: body.documentUrl,
+      tier: body.tier,
     });
 
     return Response.json({ verification }, { status: 201 });
